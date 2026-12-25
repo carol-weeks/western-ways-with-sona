@@ -6,7 +6,7 @@
 // web app show the screens, speak them, and save the state after every choice.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 "use strict";
-var APP_NAME = "Western Ways With Sona", VERSION = "1.0.0";
+var APP_NAME = "Western Ways With Sona", VERSION = "1.1.0";
 
 function makeRng(seed) {
   var s = seed >>> 0;
@@ -31,7 +31,7 @@ var MAX_POINTS = TOTAL_LESSONS * 10;
 function newState(seed) {
   return { v: VERSION, seed: seed >>> 0, page: "name", name: "", gender: "", age: 0, home: "", editing: false, openingStep: 0, area: null, queue: [], tries: {}, practice: false,
     feedback: "", areas: {}, points: 0, badges: [], future: null, ranchPlace: "", ranchName: "", started: today(), finished: "",
-    lifeNote: "", returnTo: "board", spouseName: "", spouseAbout: "", spouseKind: "", married: false, children: [], kidsWanted: 0,
+    lifeNote: "", returnTo: "board", spouseName: "", spouseAbout: "", spouseKind: "", married: false, single: false, children: [], kidsWanted: 0,
     rodeoVisits: 0, rodeoBest: "", prize: 0, gatherings: 0,
     year: 0, season: 0, money: 0, herd: 0, joy: 60, hay: false, specials: [], recent: [], seasonsLived: 0, kidsBorn: 0, happening: "", outcome: "" };
 }
@@ -72,7 +72,8 @@ function journal(st) {
   });
   lines.push("Badges: " + (st.badges.length ? listAnd(st.badges.map(badgeName)) : "none yet") + ".");
   if (st.future) lines.push("After graduation: " + (st.future === "ranch" ? "owner of the " + st.ranchName + " ranch in " + st.ranchPlace + "." : st.future + "."));
-  if (st.married) lines.push("Married to " + st.spouseName + ", " + st.spouseAbout + ".");
+  if (st.single && !st.married) lines.push("A single mother, raising your family on your own.");
+  if (st.married) lines.push("Married to " + st.spouseName + ", " + st.spouseAbout + "." + (st.single ? " Before the wedding, you were a single mother." : ""));
   if (st.children.length) lines.push("Children: " + listAnd(st.children) + ".");
   if (st.rodeoVisits) lines.push("Rodeos: " + st.rodeoVisits + ". Best finish: " + st.rodeoBest + ". Prize money: $" + st.prize + ".");
   if (st.gatherings) lines.push("Summer gatherings with Annie and Joseph: " + st.gatherings + ".");
@@ -296,16 +297,24 @@ function life(st, lead) {
   startLife(st);
   st.page = "life"; st.area = null; st.returnTo = "life";
   var cs = [choice("Live the next season: " + SEASONS[st.season] + " of " + st.year, function () { return seasonEvent(st); })];
-  if (!st.married) cs.push(choice("Go courting", function () { return courtKind(st); }));
+  if (!st.married && !st.single && !st.children.length) {
+    // Two ways to have a family: marry and start one together, or have a baby on your own.
+    cs.push(choice("Go courting, to marry and start a family", function () { return courtKind(st); }));
+    if (st.gender !== "man") cs.push(choice("Have a baby on my own, as a single mother", function () { return soloStart(st); }));
+  }
+  else if (st.single && !areaState(st, "solo").done) cs.push(choice("Keep getting ready for your baby", function () { return startArea(st, "solo", false); }));
+  else if (st.single && !st.children.length) cs.push(choice("Name your baby", function () { st.kidsWanted = 1; st.page = "kidname"; return kidName(st); }));
   else if (!st.children.length) cs.push(choice("Start a family with " + spouseFirst(st), function () { return kidsCount(st); }));
   else if (st.children.length < st.kidsWanted) cs.push(choice("Name your next child", function () { st.page = "kidname"; return kidName(st); }));
   else if (!areaState(st, "family").done) cs.push(choice("Keep raising your family", function () { return startArea(st, "family", false); }));
+  else if (!st.married) cs.push(choice("Go courting", function () { return courtKind(st); }));
   cs = cs.concat(outings(st, "life"));
   cs.push(choice("Hear the story of my life so far", function () { return ending(st); }));
   cs.push(choice("Visit the Double S to practice", function () { return board(st, ""); }));
   cs.push(choice("Hear my journal", function () { var s2 = life(st, ""); s2.text = journal(st) + "\n\n" + s2.text; return s2; }));
   var where = st.future === "ranch" ? "on your own ranch, the " + st.ranchName : "as a " + st.future.toLowerCase();
-  var family = st.married ? " You are married to " + st.spouseName + (st.children.length ? ", and your children are " + listAnd(st.children) : "") + "." : "";
+  var family = st.married ? " You are married to " + st.spouseName + (st.children.length ? ", and your children are " + listAnd(st.children) : "") + "." :
+    st.single ? (st.children.length ? " You are raising " + listAnd(st.children) + " on your own, with the whole Double S cheering you on." : " You are expecting a baby, and you will raise your family on your own.") : "";
   return screen(APP_NAME + ": your life", lead + "Your life, " + where + "." + family + " " + statusLine(st) + " The story goes on as long as you like. What would you like to do?", cs);
 }
 // ---- the endless seasons --------------------------------------------------------------------------------
@@ -389,6 +398,13 @@ function seasonResult(st) {
     choice("Live the next season: " + SEASONS[st.season] + " of " + st.year, function () { return seasonEvent(st); }),
     choice("Back to my life", function () { return life(st, ""); })], { sound: "page" });
 }
+// A single mother: get ready for the baby with Sally and the midwife, then name and raise your child.
+function soloStart(st) {
+  var older = "";
+  if (st.age < 19) { older = "A few years go by, and you are now 19. "; st.age = 19; }
+  st.single = true; st.kidsWanted = 1;
+  var s = startArea(st, "solo", false); s.text = older + s.text; return s;
+}
 // Courting: choose who, then make three-choice decisions like training.
 function courtKind(st) {
   st.page = "courtkind";
@@ -413,10 +429,11 @@ function kidsCount(st) {
     choice("Three children", function () { st.kidsWanted = 3; st.page = "kidname"; return kidName(st); }),
     choice("Not yet; go back", function () { return life(st, ""); })]);
 }
-function kidName(st) {
-  var n = st.children.length + 1, word = ["first", "second", "third"][n - 1];
-  return screen(APP_NAME + ": your family", (n === 1 ? "Your first baby is born in the spring, healthy and loud! " : "Another baby joins the family! ") + "What is your " + word + " child's name?", [], { sound: "laugh",
-    input: { label: "Type your " + word + " child's name, then press Enter", go: function (t) {
+function kidName(st, lead) {
+  var n = st.children.length + 1, word = ["first", "second", "third"][n - 1], alone = st.single && !st.married;
+  var ask = alone ? "What is your baby's name?" : "What is your " + word + " child's name?";
+  return screen(APP_NAME + ": your family", (lead || (alone ? "Your baby is here, healthy and loud! " : n === 1 ? "Your first baby is born in the spring, healthy and loud! " : "Another baby joins the family! ")) + ask, [], { sound: "laugh",
+    input: { label: alone ? "Type your baby's name, then press Enter" : "Type your " + word + " child's name, then press Enter", go: function (t) {
       var nm = String(t).replace(/\s+/g, " ").trim().slice(0, 30);
       if (!nm) return kidName(st);
       st.children.push(nm);
@@ -443,9 +460,14 @@ function eventDone(st) {
     var w = life(st, text + " "); w.sounds = [[0, "fiddle"], [3500, "cheer"]]; return w;
   }
   if (a.id === "family") {
-    text = "The years are full and happy. " + listAnd(st.children) + (st.children.length > 1 ? " grow up strong and kind" : " grows up strong and kind") + ", with a little brass bell on every pair of boots, and " + spouseFirst(st) + " says you are the best parent in Montana." + giveBadge(st, "family") + (st.children.length === 3 ? giveBadge(st, "parentsmany") : "");
+    text = "The years are full and happy. " + listAnd(st.children) + (st.children.length > 1 ? " grow up strong and kind" : " grows up strong and kind") + ", with a little brass bell on every pair of boots, and " + (st.married ? spouseFirst(st) + " says you are the best parent in Montana." : "Sally says you are the best mother in Montana, and you raised " + listAnd(st.children) + " with your own two hands.") + giveBadge(st, "family") + (st.children.length === 3 ? giveBadge(st, "parentsmany") : "");
     st.area = null;
     var k = life(st, text + " "); k.sounds = [[0, "laugh"], [900, "badge"]]; return k;
+  }
+  if (a.id === "solo") {
+    st.kidsWanted = 1; st.area = null; st.page = "kidname";
+    text = "One spring night, with Mrs. Pruitt the midwife and Sally beside you, your baby is born, healthy and loud! You hold the tiny warm bundle against your heart and count ten fingers and ten toes by touch." + giveBadge(st, "solo");
+    var bb = kidName(st, text + " "); bb.sounds = [[0, "laugh"], [900, "badge"]]; return bb;
   }
   if (a.rodeo) {
     var good = s.first.length; s.first = []; s.done = false;
@@ -473,7 +495,8 @@ function ending(st) {
   st.page = "ending";
   var where = st.future === "ranch" ? "On the " + st.ranchName + " in " + st.ranchPlace + ", you" : "As a " + st.future.toLowerCase() + ", you";
   st.page = "ending";
-  var family = st.married ? " " + st.spouseName + " is by your side" + (st.children.length ? ", and " + listAnd(st.children) + " fill the house with laughter" : "") + "." : "";
+  var family = st.married ? " " + st.spouseName + " is by your side" + (st.children.length ? ", and " + listAnd(st.children) + " fill the house with laughter" : "") + "." :
+    st.single && st.children.length ? " You are raising " + listAnd(st.children) + " on your own, and the house is full of laughter." : "";
   var fun = (st.rodeoVisits ? " Every Fourth of July you ride in the rodeo." : "") + (st.gatherings ? " Every summer, Annie and Joseph welcome you back to their gathering." : "");
   return screen(APP_NAME + ": the story of your life so far", (st.lifeNote ? st.lifeNote + " " : "") + where + " are building a good life with your own hands." + family + fun + (st.year ? " " + statusLine(st) : "") + " Every year at roundup, you visit the Double S, where Sally and Samuel are still teaching the Western ways. Your story isn't over. There's always another season ahead.",
     [choice("Back to my life: the story goes on", function () { return life(st, ""); }), choice("Hear my journal", function () { var s2 = ending(st); s2.text = journal(st) + "\n\n" + s2.text; return s2; })], { sounds: [[0, "fiddle"]] });
@@ -485,10 +508,11 @@ var HELP_TEXT = [
   "Training: there are eight areas: Finding Your Way, Cooking, Raising Children, Caring for Animals, Fixing Things, Planting, Running the Ranch and Keeping House. Finding Your Way comes first; after that, choose any order. Every activity has three choices. A wrong answer is explained, and the activity comes around again, so you always learn everything. Take a break any time; you pick up where you left off.",
   "Know-How points: 10 for an activity answered right the first time, 5 after a retry. Your rank grows from Greenhorn to Ranch Hand, Top Hand, Trail Boss and Master Rancher. Each area earns a badge.",
   "Graduation: when every area is learned, you graduate. Then choose to own a ranch, naming it and choosing where, or take up a trade of the 1880s: piano tuner, broom maker, chair caner and basket weaver, music teacher and fiddler, teacher at a school for the blind, chuck wagon cook, horse trainer, harness and saddle maker, general store keeper, or newspaper writer.",
-  "Your life after graduation: go courting, choosing whether to court a man or a woman and then one of three people, and win their heart with three-choice decisions, from the church social to the proposal under the cottonwood tree. After the wedding, choose to raise one, two or three children, type each child's name, and raise them with what Sally and Samuel taught you. Finish the story whenever you like; the ending tells of your life, your family and your adventures.",
+  "Your life after graduation: go courting, choosing whether to court a man or a woman and then one of three people, and win their heart with three-choice decisions, from the church social to the proposal under the cottonwood tree. After the wedding, choose to raise one, two or three children, type each child's name, and raise them with what Sally and Samuel taught you. Or, if your character is a woman or you'd rather not say, choose to have a baby on your own as a single mother: get ready with Sally and Mrs. Pruitt the midwife, name your baby, and raise your child yourself. You can still go courting later if you like. Finish the story whenever you like; the ending tells of your life, your family and your adventures.",
   "Outings: once you have learned Finding Your Way, and again after you graduate, go to the Fourth of July rodeo in Bozeman and enter bronc riding, team roping with a sighted partner calling the calf, or the horse race with a friend calling the turns. Your answers decide how you place and your prize money. Or accept Annie and Joseph's invitation to their Crow family's summer gathering, and learn to be a respectful guest: greet your hosts, honor the drum, ask before touching regalia, accept food with thanks, and join a dance when everyone is invited.",
   "The endless story: after graduation the story never ends. Live the next season brings something new every spring, summer, fall and winter, each with three choices that change your money, your family's happiness and, on a ranch, your herd. The years roll on, you grow older, your children grow up and start at Miss Hart's school, and history happens around you, like the Hard Winter of 1886 and Montana becoming a state in 1889. Hear the story of my life so far whenever you like, then keep going.",
   "Saving: sign in with a profile, which can have a password. Your story saves itself after every choice. Each profile has its own character. Guests can play, but nothing is saved.",
-  "Keys: number keys choose. R or F5 hears it again. F1 help, F2 voice on or off, F3 sound effects on or off, Escape goes back. Control plus 1 to 5 open the tabs.",
+  "Settings: choose Settings on any story page, press S, or open the Settings tab. Change the overall volume, turn the music on or off, set the music volume, pick one of three tunes written for this game, turn sound effects on or off and set their volume, change the voice and its speed, use large text or high contrast, or restore the default settings.",
+  "Keys: number keys choose. R or F5 hears it again. S opens Settings. F1 help, F2 voice on or off, F3 sound effects on or off, F4 music on or off, Escape goes back. Control plus 1 to 5 open the tabs.",
   "A note on history: the white cane came later, in the 1930s, so the folks at the Double S use walking sticks. In the 1880s, blind people in America read raised letters and raised-dot writing by touch."
 ].join("\n\n");
