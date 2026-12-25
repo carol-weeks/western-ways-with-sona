@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Western Ways With Sona: makes the sound effects as 24-bit, 48,000 Hz
+// Western Ways With Sona: makes the sound effects and music as 24-bit, 48,000 Hz
 // stereo WAV files, in the background, so the app never has to wait.
 // Usage: gjs makesounds.js <sound folder> <www folder>
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
@@ -11,4 +11,9 @@ GLib.mkdir_with_parents(dir, 0o755);
 for (const n of SKIT.SOUND_NAMES) {
   const path = GLib.build_filenamev([dir, n + ".wav"]);
   if (!GLib.file_test(path, GLib.FileTest.EXISTS)) GLib.file_set_contents(path, SKIT.wavBytes(SKIT.makeSound(n)));
+}
+// The music comes after the effects, so the effects are ready first.
+for (const n of SKIT.MUSIC_NAMES) {
+  const path = GLib.build_filenamev([dir, n + ".wav"]);
+  if (!GLib.file_test(path, GLib.FileTest.EXISTS)) GLib.file_set_contents(path, SKIT.wavBytes(SKIT.makeMusic(n)));
 }

@@ -86,6 +86,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("window.appResume && appResume()", null);
     }
 
     @Override

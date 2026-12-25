@@ -23,7 +23,7 @@ const NAME = NS.APP_NAME;
 // ---- Settings and profiles ---------------------------------------------------------------
 const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "western-ways-with-sona"]);
 const PROFILES = GLib.build_filenamev([CONFIG_DIR, "profiles.json"]);
-const DEFAULTS = { speech: true, speakMenus: null, rate: 175, sounds: true, effectsVolume: 80, large: false, contrast: false };
+const DEFAULTS = { speech: true, speakMenus: null, rate: 175, masterVolume: 100, music: true, musicVolume: 30, musicTune: "music1", sounds: true, effectsVolume: 80, large: false, contrast: false };
 function loadStore() { try { const st = JSON.parse(readText(PROFILES)); st.users = st.users || {}; return st; } catch (e) { return { last: null, users: {} }; } }
 function saveStore(st) { try { GLib.mkdir_with_parents(CONFIG_DIR, 0o700); GLib.file_set_contents(PROFILES, JSON.stringify(st, null, 1)); GLib.chmod(PROFILES, 0o600); return true; } catch (e) { return false; } }
 function hashPin(pin, salt) { return GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, salt + ":" + pin, -1); }
@@ -37,6 +37,7 @@ function fillSettings(s) {
   s = s || {};
   for (const k in DEFAULTS) if (!(k in s)) s[k] = DEFAULTS[k];
   for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete s[k];
+  if (NS.SK.MUSIC_NAMES.indexOf(s.musicTune) < 0) s.musicTune = DEFAULTS.musicTune;
   // With a screen reader, it reads the buttons itself; the host still reads every screen.
   if (s.speakMenus === null) s.speakMenus = !screenReaderRunning();
   return s;
@@ -52,7 +53,7 @@ class Speaker {
 }
 class Audio {
   constructor(settings) {
-    this.settings = settings; this.playing = new Set();
+    this.settings = settings; this.playing = new Set(); this.music = null; this.musicName = ""; this.musicWait = 0; this.musicTries = 0; this.wantMusic = false;
     this.dir = GLib.build_filenamev([GLib.get_user_cache_dir(), "western-ways-with-sona", "sounds-" + NS.VERSION]);
     this.ok = Gst !== null && Gst.ElementFactory.find("playbin") !== null && !SILENT;
     if (this.ok) { try { this.maker = Gio.Subprocess.new(["gjs", GLib.build_filenamev([HERE, "makesounds.js"]), this.dir, WWW], Gio.SubprocessFlags.NONE); } catch (e) { this.maker = null; } }
@@ -61,12 +62,43 @@ class Audio {
   play(name, vol) {
     if (!this.ok || !this.settings.sounds || this.playing.size > 20 || !GLib.file_test(this.path(name), GLib.FileTest.EXISTS)) return;
     const pb = Gst.ElementFactory.make("playbin", null); if (!pb) return;
-    pb.set_property("uri", GLib.filename_to_uri(this.path(name), null)); pb.set_property("volume", Math.max(0, Math.min(1.5, (vol === undefined ? 1 : vol) * this.settings.effectsVolume / 100)));
+    pb.set_property("uri", GLib.filename_to_uri(this.path(name), null)); pb.set_property("volume", Math.max(0, Math.min(1.5, (vol === undefined ? 1 : vol) * this.settings.effectsVolume / 100 * this.settings.masterVolume / 100)));
     const bus = pb.get_bus(); bus.add_signal_watch();
     bus.connect("message", (_b, msg) => { if (msg.type === Gst.MessageType.EOS || msg.type === Gst.MessageType.ERROR) { pb.set_state(Gst.State.NULL); bus.remove_signal_watch(); this.playing.delete(pb); } });
     this.playing.add(pb); pb.set_state(Gst.State.PLAYING);
   }
-  stopAll() { for (const pb of this.playing) pb.set_state(Gst.State.NULL); this.playing.clear(); if (this.maker) this.maker.force_exit(); }
+  // Background music: one tune at a time, looping without a gap, at the music volume times the overall volume.
+  startMusic() { this.wantMusic = true; this.musicTries = 0; this.updateMusic(); }
+  updateMusic() {
+    if (!this.ok) return;
+    const s = this.settings, name = s.musicTune;
+    if (!this.wantMusic || !s.music) { this.stopMusic(); return; }
+    const vol = Math.max(0, Math.min(1, s.musicVolume / 100 * s.masterVolume / 100));
+    if (this.music && this.musicName === name) { this.music.set_property("volume", vol); return; }
+    this.stopMusic();
+    const path = this.path(name);
+    if (!GLib.file_test(path, GLib.FileTest.EXISTS)) {
+      // The tunes are still being made the first time; look again in a moment.
+      if (this.musicTries++ < 90) this.musicWait = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => { this.musicWait = 0; this.updateMusic(); return false; });
+      return;
+    }
+    const pb = Gst.ElementFactory.make("playbin", null); if (!pb) return;
+    const uri = GLib.filename_to_uri(path, null);
+    pb.set_property("uri", uri); pb.set_property("volume", vol);
+    pb.connect("about-to-finish", () => pb.set_property("uri", uri));
+    const bus = pb.get_bus(); bus.add_signal_watch();
+    bus.connect("message", (_b, msg) => {
+      if (msg.type === Gst.MessageType.EOS) pb.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH, 0);
+      else if (msg.type === Gst.MessageType.ERROR && this.music === pb) this.stopMusic();
+    });
+    this.music = pb; this.musicName = name; this.musicBus = bus; pb.set_state(Gst.State.PLAYING);
+  }
+  stopMusic() {
+    if (this.musicWait) { GLib.source_remove(this.musicWait); this.musicWait = 0; }
+    if (this.music) { this.music.set_state(Gst.State.NULL); try { this.musicBus.remove_signal_watch(); } catch (e) { /* gone */ } }
+    this.music = null; this.musicName = "";
+  }
+  stopAll() { this.wantMusic = false; this.stopMusic(); for (const pb of this.playing) pb.set_state(Gst.State.NULL); this.playing.clear(); if (this.maker) this.maker.force_exit(); }
 }
 
 // ---- The window --------------------------------------------------------------------------------
@@ -166,7 +198,7 @@ class Win {
   }
   // ---- sign in
   signInPage(first) {
-    this.signedIn = false; this.user = null;
+    this.signedIn = false; this.user = null; this.audio.wantMusic = false; this.audio.stopMusic();
     const names = Object.keys(this.store.users).sort((a, b) => (b === this.store.last) - (a === this.store.last) || a.localeCompare(b));
     const people = names.map(n => this.plain(n, () => this.signIn(n), (this.store.users[n].salt ? "Has a password. " : "") + (this.store.users[n].game && this.store.users[n].game.name ? "Character: " + this.store.users[n].game.name : "No character yet")));
     const fresh = this.button("_New profile", () => this.newProfilePage(), "Make a profile so your story is saved");
@@ -206,7 +238,7 @@ class Win {
     this.user = name; this.signedIn = true;
     if (name) { const u = this.store.users[name]; u.settings = fillSettings(u.settings); u.game = NS.fixState(u.game); this.settings = u.settings; this.store.last = name; saveStore(this.store); }
     else { this.settings = fillSettings({}); this.guestGame = null; }
-    this.audio.settings = this.settings; this.applyStyle();
+    this.audio.settings = this.settings; this.applyStyle(); this.audio.startMusic();
     this.storyPage(name ? (fresh ? "Welcome, " + name + "!" : "Welcome back, " + name + "!") : "Hi, guest! Your story will not be saved. Choose Sign In to make a profile.");
   }
   // ---- story
@@ -215,8 +247,8 @@ class Win {
     if (!g || !g.name) { this.beginNew(greet); return; }
     const cont = this.plain("1. Continue " + g.name + "'s story", () => this.play(g), NS.rankOf(g.points) + ", " + NS.learnedCount(g) + " of " + NS.TOTAL_LESSONS + " activities learned");
     const fresh = this.plain("2. Start a new character", () => this.confirmNew());
-    this.page("story", "Western Ways With Sona", [this.label(g.name + ", age " + g.age + ". Rank: " + NS.rankOf(g.points) + ". " + NS.learnedCount(g) + " of " + NS.TOTAL_LESSONS + " activities learned" + (g.future ? ", graduated." : ".")), cont, fresh, this.button("Hear the _journal", () => this.journalPage())], cont, null, "story");
-    this.keyFn = k => { if (k === "1") { cont.clicked(); return true; } if (k === "2") { fresh.clicked(); return true; } return false; };
+    this.page("story", "Western Ways With Sona", [this.label(g.name + ", age " + g.age + ". Rank: " + NS.rankOf(g.points) + ". " + NS.learnedCount(g) + " of " + NS.TOTAL_LESSONS + " activities learned" + (g.future ? ", graduated." : ".")), cont, fresh, this.button("Hear the _journal", () => this.journalPage()), this.button("Se_ttings", () => this.settingsPage(), "Key S. Volume, music, voice and looks")], cont, null, "story");
+    this.keyFn = k => { if (k === "1") { cont.clicked(); return true; } if (k === "2") { fresh.clicked(); return true; } if (k === "s" || k === "S") { this.settingsPage(); return true; } return false; };
     this.say((greet ? greet + " " : "") + "Story. Press 1 to continue " + g.name + "'s story, or 2 to start a new character.", true);
   }
   beginNew(greet) { const g = NS.newState((Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0); this.setStory(g); this.play(g, greet); }
@@ -247,12 +279,14 @@ class Win {
     const bs = scr.choices.map((c, i) => this.plain((i < 9 ? (i + 1) + ". " : (i === 9 ? "0. " : "")) + c.label, () => this.act(() => c.go())));
     kids.push(...bs);
     kids.push(this.button("_Hear it again", () => this.say(scr.text, true), "Key R"));
+    kids.push(this.button("Se_ttings", () => this.settingsPage(() => this.play(this.st)), "Key S. Volume, music, voice and looks"));
     kids.push(this.button(this.user ? "_Save and leave" : "_Leave the story", () => { this.speaker.stop(); this.setStory(this.st); this.storyPage(this.user ? "Your story is saved." : ""); }, this.user ? "Your story saves after every choice" : "Guests' stories are not saved"));
     this.page("game", scr.title, kids, focus || bs[0], () => this.storyPage(), "story");
     this.keyFn = k => {
       const n = k === "0" ? 10 : parseInt(k, 10);
       if (n >= 1 && n <= Math.min(10, scr.choices.length)) { this.audio.play("click", 0.5); this.act(() => scr.choices[n - 1].go()); return true; }
       if (k === "r" || k === "R") { this.say(scr.text, true); return true; }
+      if (k === "s" || k === "S") { this.settingsPage(() => this.play(this.st)); return true; }
       return false;
     };
     if (scr.sound) this.audio.play(scr.sound);
@@ -295,18 +329,42 @@ class Win {
     this.page("password2", "Change my password", (u.salt ? [ob] : []).concat([pb, pb2, ok, this.button("_Back", () => this.accountPage())]), u.salt ? old : pin, () => this.accountPage(), "account");
     this.say("Change your password. " + (u.salt ? "Type your old password first." : "Type a new password, twice."), true);
   }
-  settingsPage() {
-    const st = this.settings;
-    const check = (label, key, after) => { const c = Gtk.CheckButton.new_with_mnemonic(label); c.set_active(!!st[key]); this.name(c, label.replace(/_/g, "")); c.connect("toggled", () => { st[key] = c.get_active(); this.persist(); if (after) after(); this.audio.play("click"); }); return c; };
-    const scale = (label, key, lo, hi, step) => { const box = new Gtk.Box({ spacing: 8 }), sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step); sc.set_value(st[key]); sc.set_hexpand(true);
+  settingsPage(back, focusKey) {
+    const st = this.settings, again = () => this.settingsPage(back, "restore");
+    back = back || (() => this.storyPage());
+    const music = () => this.audio.updateMusic();
+    const focusOn = {};
+    const check = (label, key, after) => { const c = Gtk.CheckButton.new_with_mnemonic(label); c.set_active(!!st[key]); this.name(c, label.replace(/_/g, "")); c.connect("toggled", () => { st[key] = c.get_active(); this.persist(); if (after) after(); this.audio.play("click"); }); focusOn[key] = c; return c; };
+    const scale = (label, key, lo, hi, step, after) => { const box = new Gtk.Box({ spacing: 8 }), sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step); sc.set_value(st[key]); sc.set_hexpand(true);
       const l = Gtk.Label.new_with_mnemonic(label); l.set_mnemonic_widget(sc); this.name(sc, label.replace(/_/g, "").replace(/:$/, ""));
-      sc.connect("value-changed", () => { st[key] = Math.round(sc.get_value()); this.persist(); }); box.pack_start(l, false, false, 0); box.pack_start(sc, true, true, 0); return box; };
-    const first = check("Story _voice (reads every screen)", "speech");
-    this.page("settings", "Settings", [first, check("Read _buttons aloud as I move", "speakMenus"), scale("Voice _speed:", "rate", 90, 320, 5),
+      sc.connect("value-changed", () => { st[key] = Math.round(sc.get_value()); this.persist(); if (after) after(); }); box.pack_start(l, false, false, 0); box.pack_start(sc, true, true, 0); focusOn[key] = sc; return box; };
+    // Music tune: three radio buttons, one for each tune.
+    const tuneBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 4 });
+    tuneBox.pack_start(this.label("Music tune:"), false, false, 0);
+    let group = null;
+    NS.SK.MUSIC.forEach(([id, title]) => {
+      const r = new Gtk.RadioButton({ label: title, group: group });
+      group = group || r; this.name(r, "Music tune: " + title); r.set_active(st.musicTune === id);
+      r.connect("toggled", () => { if (!r.get_active()) return; st.musicTune = id; this.persist(); if (!st.music) { st.music = true; if (focusOn.music) focusOn.music.set_active(true); } music(); });
+      tuneBox.pack_start(r, false, false, 0);
+    });
+    const restore = this.button("_Restore default settings", () => {
+      for (const k of Object.keys(st)) delete st[k];
+      fillSettings(st); this.persist(); this.applyStyle(); music(); again();
+      this.say("Settings are back to the defaults.", true);
+    }, "Voice, volume, music, sound effects and looks go back to how they started");
+    focusOn.restore = restore;
+    const first = this.label("Settings change right away and are kept for next time.");
+    const items = [first,
+      check("Story _voice (reads every screen)", "speech"), check("Read _buttons aloud as I move", "speakMenus"), scale("Voice _speed:", "rate", 90, 320, 5),
+      scale("O_verall volume:", "masterVolume", 0, 100, 5, music),
+      check("_Music", "music", music), scale("Music vol_ume:", "musicVolume", 0, 100, 5, music), tuneBox,
       check("Sound e_ffects", "sounds"), scale("Effects vo_lume:", "effectsVolume", 0, 100, 5),
       check("_Large text", "large", () => this.applyStyle()), check("High c_ontrast", "contrast", () => this.applyStyle()),
-      this.label(this.user ? "Settings are saved for " + this.user + "." : "You are a guest: settings are not saved."), this.button("He_lp", () => this.helpPage(() => this.settingsPage()))], first, () => this.storyPage(), "settings");
-    this.say("Settings. Voice, sounds and looks.", true);
+      restore,
+      this.label(this.user ? "Settings are saved for " + this.user + "." : "You are a guest: settings are not saved."), this.button("He_lp", () => this.helpPage(() => this.settingsPage(back))), this.button("_Back", back)];
+    this.page("settings", "Settings", items, focusOn[focusKey] || focusOn.speech, back, "settings");
+    if (!focusKey) this.say("Settings. Voice, volume, music, sound effects and looks. Press Escape to go back.", true);
   }
   helpPage(back) {
     const text = NS.HELP_TEXT + "\n\nSound effects:\n" + Object.keys(NS.SK.SOUND_GUIDE).map(k => NS.SK.SOUND_GUIDE[k]).join(".\n") + ".";
@@ -319,6 +377,7 @@ class Win {
     if (name === "F1") { if (this.pageId !== "help") this.helpPage(this.signedIn ? () => this.storyPage() : () => this.signInPage()); return true; }
     if (name === "F2") { st.speech = !st.speech; this.persist(); if (!st.speech) this.speaker.stop(); this.speaker.say(st.speech ? "Voice on." : "Voice off.", true, st.rate); return true; }
     if (name === "F3") { st.sounds = !st.sounds; this.persist(); this.say(st.sounds ? "Sound effects on." : "Sound effects off.", true); return true; }
+    if (name === "F4") { st.music = !st.music; this.persist(); this.audio.updateMusic(); this.say(st.music ? "Music on." : "Music off.", true); return true; }
     if (name === "F5") { if (this.lastText) this.say(this.lastText, true); return true; }
     if (ctrl && /^[1-5]$/.test(name) && this.signedIn) { this.openTab(TABS[parseInt(name, 10) - 1][0]); return true; }
     if (name === "Escape") { this.speaker.stop(); if (this.backFn) this.backFn(); return true; }
@@ -398,8 +457,18 @@ function selfTest(w) {
   check(w.st.married && w.st.spouseName === "Jonah Reyes" && w.st.children.length === 3, "married to Jonah with three children");
   check(w.st.rodeoVisits >= 1 && w.st.gatherings >= 1 && w.st.badges.indexOf("parentsmany") >= 0, "rodeo, gathering and the Full House badge");
   check(JSON.parse(readText(PROFILES)).users.Sam.game.year >= 1890, "the story so far is saved to disk");
+  // Settings from a story page, and back to the same page.
+  w.openTab("story"); check(w.keyFn("1") && w.pageId === "game", "back in the story");
+  const before = w.shown.title; check(w.keyFn("s") && w.pageId === "settings", "S opens Settings from a story page");
+  const was = Object.assign({}, w.settings);
+  w.settings.musicVolume = 55; w.settings.masterVolume = 70; w.settings.musicTune = "music3"; w.settings.music = false; w.audio.updateMusic();
+  check(JSON.parse(readText(PROFILES)).users.Sam.settings.musicTune !== undefined, "music settings are saved");
+  w.settingsPage(w.backFn, "restore"); w.win.get_focus().clicked();
+  check(w.settings.musicVolume === 30 && w.settings.masterVolume === 100 && w.settings.music === true && w.settings.musicTune === "music1", "restore default settings");
+  check(w.pageId === "settings", "still on Settings after restoring"); w.backFn(); check(w.pageId === "game" && w.shown.title === before, "Back returns to the same story page");
+  void was;
   w.journalPage(); w.accountPage(); w.settingsPage(); w.helpPage(() => {}); w.signInPage(); w.newProfilePage();
-  print("SELFTEST OK the endless story to " + w.st.year + " with number keys, the name box, gender and age changed on the way, married to " + w.st.spouseName + " with " + w.st.children.join(", ") + ", rodeo and gathering, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
+  print("SELFTEST OK settings and restore, the endless story to " + w.st.year + " with number keys, the name box, gender and age changed on the way, married to " + w.st.spouseName + " with " + w.st.children.join(", ") + ", rodeo and gathering, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
   w.quit();
 }
 const app = new Gtk.Application({ application_id: APP_ID, flags: Gio.ApplicationFlags.FLAGS_NONE });
