@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Western Ways With Sona
+Comment=An Old West role-playing story for blind and sighted players.
+Exec=western-ways-with-sona
+Icon=org.sona.WesternWays
+Terminal=false
+Categories=Game;RolePlaying;
+Keywords=western;cowboy;ranch;rpg;story;1880s;accessible;blind;

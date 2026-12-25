@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Western Ways With Sona. Copyright (C) 2026 Carol and Josh (jhdrummer3). AGPL-3.0-or-later. -->
+  <rect width="256" height="256" rx="48" fill="#3a2412"/>
+  <path d="M68 196 V120 a60 60 0 0 1 120 0 V196" fill="none" stroke="#e8b86b" stroke-width="26" stroke-linecap="round"/>
+  <g fill="#3a2412"><circle cx="68" cy="150" r="5"/><circle cx="68" cy="178" r="5"/><circle cx="80" cy="96" r="5"/><circle cx="188" cy="150" r="5"/><circle cx="188" cy="178" r="5"/><circle cx="176" cy="96" r="5"/><circle cx="128" cy="67" r="5"/></g>
+  <text x="128" y="172" text-anchor="middle" font-family="Georgia, serif" font-size="72" font-weight="bold" fill="#f7efe2">SS</text>
+  <path d="M84 196 h88" stroke="#f7efe2" stroke-width="8" stroke-linecap="round"/>
+</svg>
