@@ -144,3 +144,79 @@ var EXTRA_BADGES = [
   ["worker", "Honest Work", "Choose a trade after graduation."],
   ["master", "Master Rancher", "Reach the rank of Master Rancher."]
 ];
+
+// ---- Life after graduation: courting, marriage and children ------------------------------------------
+// People you may court: [name, age, who they are].
+var SUITORS = {
+  man: [
+    ["Will Harper", 24, "the blacksmith in Bozeman, sighted, with a booming laugh and gentle hands"],
+    ["Jonah Reyes", 22, "a vaquero who trains horses for the big outfits and plays the guitar by the campfire"],
+    ["Henry Lark", 25, "who lost his sight in a mine and now tunes pianos; he knows every hymn by heart"]
+  ],
+  woman: [
+    ["Ruth Calloway", 21, "the schoolteacher in Bozeman, sighted, who reads aloud so well the whole town comes to listen"],
+    ["Lucy Bell", 23, "a rancher's daughter who can rope a calf faster than any of her brothers"],
+    ["Martha Quinn", 22, "a basket weaver who has been blind since birth and studied at a school for the blind back East"]
+  ]
+};
+// Courtship, marriage and raising your own children work like training: three choices, and a wrong
+// answer is explained and comes around again. {spouse} and {child} are filled in for you.
+var EVENTS = [
+  { id: "court", name: "Courting {spouse}", teacher: "your heart", badge: "Hitched", sound: "fiddle",
+    intro: "There's a church social in Bozeman on Saturday night, with pie, lemonade and a fiddler. Sally squeezes your arm. \"I hear {spouse} will be there.\" Samuel chuckles. \"Go on. Courting is a skill, too.\"",
+    outro: "",
+    lessons: [
+      ["At the church social, how do you start talking with {spouse}?", "Introduce yourself, offer your hand, and ask about something {spouse} loves.", "Stand silently nearby until the social is over.", "Brag about how many cattle you can count.", "A friendly hello and a real question open the door. Listening well is the start of every good friendship."],
+      ["You invite {spouse} on a picnic by the creek. What do you bring?", "A basket with your own sourdough biscuits, a jar of berry jam and a blanket.", "Nothing at all; {spouse} can bring the food.", "Your whole herd of cattle, to show off.", "Good food made by your own hands says you care, and the Double S taught you to cook it well."],
+      ["You go to supper with {spouse}'s family for the first time. How do you act?", "Be polite, help clear the table, and listen to their stories.", "Talk only about yourself all evening.", "Arrive two hours late without a word.", "Families notice kindness and good manners. Helping with the dishes never hurts."],
+      ["{spouse} asks how you manage everything without your sight. What do you say?", "Answer honestly and proudly, and offer to show how you do things.", "Change the subject quickly.", "Pretend you can still see.", "Being honest about your blindness, and proud of your skills, helps the people you love understand you."],
+      ["You're ready to ask {spouse} to marry you. How do you do it?", "Ask Sally and Samuel for their blessing as your second family, then propose sincerely under the big cottonwood tree.", "Write it in a letter and never mention it again.", "Shout it across a crowded rodeo without warning.", "A sincere proposal, spoken from the heart in a quiet place, is the kind people remember all their lives."]
+    ] },
+  { id: "family", name: "Raising Your Family", teacher: "your own good sense", badge: "Proud Parent", sound: "laugh",
+    intro: "Your home is full of little feet now. You remember everything Sally and Samuel taught you about children, and you're about to use every bit of it.",
+    outro: "",
+    lessons: [
+      ["{child} has just learned to walk. How do you always know where {child} is?", "Sew a small brass bell onto {child}'s little boots, just like Little Sam wore at the Double S.", "Tie {child} to the table leg.", "Hope {child} stays put.", "The Double S bell trick works in every blind household. Children love the jingle."],
+      ["{child} wants to learn to ride. What's the right first step?", "Start on gentle old Duke's grandson in the corral, with you holding the lead rope and talking the whole time.", "Put {child} on the wildest colt you own.", "Send {child} out alone on the open range.", "A gentle horse, a lead rope and a calm voice make a brave, safe rider."],
+      ["It's time for {child} to start learning letters. How do you help?", "Teach letters with carved wooden blocks and raised dots, and read stories aloud every night.", "Wait until {child} is grown.", "Tell {child} that reading doesn't matter.", "You learned to read by touch, and you can teach your child the same way, side by side."],
+      ["{child} asks to help on the ranch. Which job is just right for a young child?", "Feeding the chickens and gathering eggs with you.", "Fixing barbed wire alone.", "Driving cattle to the railroad.", "Small, safe chores teach children to be proud helpers, just as Little Sam was at the Double S."]
+    ] },
+  // The Fourth of July cowboy contest in Bozeman. Choose one of three events each time you go.
+  { id: "bronc", name: "Bronc Riding", teacher: "the old rodeo hand", badge: "Rodeo Rider", sound: "horse", rodeo: true,
+    intro: "Your name is called for bronc riding. The crowd is roaring, and somewhere a bronc is snorting and kicking the chute boards. An old rodeo hand claps your shoulder. \"Ride by feel. That's all any of us do.\"",
+    lessons: [
+      ["Before the gate opens, what do you check?", "That the saddle cinch is tight, and that you hold the rein in one hand with a firm grip.", "Tie yourself to the saddle so you can't fall off.", "Nothing; just hope for the best.", "A tight cinch keeps the saddle on, and riders keep one hand on the rein and one free for balance."],
+      ["The bronc explodes out of the chute! How do you ride?", "Sit deep, keep your heels down, and move with the rhythm of the bucks you feel through the saddle.", "Lean far forward and grab the mane with both hands.", "Stand straight up in the stirrups.", "Riding a bronc is all feel and balance, and that's something a blind rider can do as well as anyone."],
+      ["You're thrown! What do you do?", "Tuck, roll away from the hooves, and listen for the pickup rider's voice.", "Hold onto the rein and get dragged.", "Lie still right under the horse.", "Rolling away fast keeps you clear of the hooves, and the pickup rider will guide you out."]
+    ] },
+  { id: "rope", name: "Team Roping", teacher: "your sighted partner", badge: "Rodeo Rider", sound: "cattle", rodeo: true,
+    intro: "You enter the roping contest with a sighted partner, Ben, who rides beside you and calls out where the calf is. \"I'll be your eyes,\" Ben says, \"and you be the best roper in Montana.\"",
+    lessons: [
+      ["The calf bursts out. How do you get your rope ready?", "Build a good loop and swing it smoothly overhead while you listen to Ben call the calf's position.", "Throw the rope as soon as you can, loop or no loop.", "Keep the rope coiled until the calf stops.", "A smooth, steady swing is ready the moment your partner calls."],
+      ["Ben shouts, \"Left, and close!\" What do you do?", "Neck-rein your horse to the left and throw on the next swing.", "Turn right, just in case.", "Stop your horse and wait.", "Trusting your partner's call, and your horse, is how a team catches the calf."],
+      ["Your loop catches the calf! What now?", "Your horse holds the rope tight while you run down the rope, and tie three legs quickly and gently.", "Drop the rope and walk away.", "Shout until the calf gives up.", "A well-trained horse keeps the rope tight, and a quick, gentle tie wins the round."]
+    ] },
+  { id: "race", name: "The Horse Race", teacher: "your outrider", badge: "Rodeo Rider", sound: "horse", rodeo: true,
+    intro: "The horse race is three times around the fairground track. Your friend Rosa rides alongside on her own horse to call out the turns. \"When I say go,\" she laughs, \"you go!\"",
+    lessons: [
+      ["How do you get ready at the starting line?", "Settle your horse with a calm voice, and listen for the starting pistol.", "Start early, before the pistol.", "Face the crowd instead of the track.", "A calm horse and sharp ears give you a clean start."],
+      ["Rosa calls, \"Turn coming, easy left!\" What do you do?", "Shift your weight, rein gently left, and keep your horse balanced through the turn.", "Pull hard on both reins.", "Ignore her and gallop straight on.", "Smooth turns keep your horse on its feet and in the race."],
+      ["It's the final stretch! How do you finish?", "Lean forward, stay low, and urge your horse on with your voice and your legs.", "Sit up tall and slow down to wave.", "Jump off and run the rest.", "Staying low and asking your horse for everything wins close races."]
+    ] },
+  // The summer gathering of the Double S's Crow neighbors.
+  { id: "powwow", name: "The Summer Gathering", teacher: "Annie and Joseph", badge: "Honored Guest", sound: "drum",
+    intro: "Annie and Joseph, Crow neighbors who have traded horses with Samuel for years, invite you to their family's summer gathering. In 1883 the government began banning many Native dances on the reservations, but families keep their songs and dances alive, often gathering around the Fourth of July. You hear the big drum before you reach the camp, deep and steady like a heartbeat, and many voices singing together. Annie takes your arm. \"You're our guest today. I'll show you how we do things.\"",
+    outro: "As the evening cools, the drum and the singing go on under the stars. Joseph says, \"You were a good guest. You listened.\" Annie presses a small beaded pouch into your hand, the beads smooth and cool under your fingers. \"So you remember us.\" You will.",
+    lessons: [
+      ["You arrive at the gathering. What do you do first?", "Greet Annie and Joseph, thank them for inviting you, and follow their lead.", "Walk straight into the middle of the dance circle.", "Start picking up things that seem interesting.", "A guest's first job is to greet the hosts with thanks, then listen and follow."],
+      ["The drum begins, and the singers start a song. How do you show respect?", "Listen quietly, and stand when your hosts stand.", "Talk loudly over the singing.", "Walk over and tap on the drum yourself.", "The drum and its songs are honored. A good guest listens and follows the hosts."],
+      ["A dancer's regalia brushes your arm, and you're curious about the beadwork. What do you do?", "Ask before touching anything, and only touch if you are invited.", "Grab the beadwork to feel it.", "Tug on a feather to see if it's real.", "Regalia is precious and often made by family members over many months. Always ask first."],
+      ["An elder offers you food at the feast. How do you respond?", "Accept it gratefully and say thank you.", "Refuse it without a word.", "Ask for something different.", "Sharing food is a gift. Accepting it with thanks honors the person who gave it."],
+      ["Everyone is invited to join a dance. What do you do?", "Join in if you're invited, moving with the beat of the drum and going the same way as everyone else around the circle.", "Run across the circle against everyone else.", "Dance in the middle so everyone notices you.", "When everyone is invited, joining in with care, and following the other dancers, is welcome."]
+    ] }
+];
+var RODEO_PRIZES = [["first place", 50], ["second place", 25], ["third place", 10], ["a fine try", 0]];
+var LIFE_BADGES = [
+  ["parentsmany", "Full House", "Raise three children."],
+  ["rodeochamp", "Rodeo Champion", "Win first place at the rodeo."]
+];

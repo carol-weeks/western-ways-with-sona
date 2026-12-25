@@ -18,7 +18,9 @@ function listAnd(a) { return a.length < 2 ? (a[0] || "") : a.slice(0, -1).join("
 function choice(label, go) { return { label: label, go: go }; }
 function screen(title, text, choices, extra) { var s = { title: title, text: text, choices: choices || [] }; for (var k in extra || {}) s[k] = extra[k]; return s; }
 function today() { var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
-function areaById(id) { for (var i = 0; i < AREAS.length; i++) if (AREAS[i].id === id) return AREAS[i]; return null; }
+var ALL_UNITS = AREAS.concat(EVENTS);
+function areaById(id) { for (var i = 0; i < ALL_UNITS.length; i++) if (ALL_UNITS[i].id === id) return ALL_UNITS[i]; return null; }
+function isEvent(id) { return EVENTS.some(function (e) { return e.id === id; }); }
 var PRAISE = ["That's right!", "Exactly right!", "Good thinking!", "You've got it!", "Well done, partner!", "Right as rain!"];
 var GENTLE = ["Not quite, but that's how we learn.", "Close, but here's the way we do it.", "Not this time. Let me show you."];
 var TOTAL_LESSONS = 0;
@@ -28,7 +30,9 @@ var MAX_POINTS = TOTAL_LESSONS * 10;
 // ---- the state ------------------------------------------------------------------------------------
 function newState(seed) {
   return { v: VERSION, seed: seed >>> 0, page: "name", name: "", age: 0, home: "", openingStep: 0, area: null, queue: [], tries: {}, practice: false,
-    feedback: "", areas: {}, points: 0, badges: [], future: null, ranchPlace: "", ranchName: "", started: today(), finished: "" };
+    feedback: "", areas: {}, points: 0, badges: [], future: null, ranchPlace: "", ranchName: "", started: today(), finished: "",
+    lifeNote: "", returnTo: "board", spouseName: "", spouseAbout: "", spouseKind: "", married: false, children: [], kidsWanted: 0,
+    rodeoVisits: 0, rodeoBest: "", prize: 0, gatherings: 0 };
 }
 function fixState(st) {
   if (!st || typeof st !== "object") return null;
@@ -42,18 +46,20 @@ function fixState(st) {
   return st;
 }
 function areaState(st, id) { if (!st.areas[id]) st.areas[id] = { learned: [], first: [], done: false }; return st.areas[id]; }
-function learnedCount(st) { var n = 0; for (var k in st.areas) n += st.areas[k].learned.length; return n; }
+function learnedCount(st) { var n = 0; AREAS.forEach(function (a) { if (st.areas[a.id]) n += st.areas[a.id].learned.length; }); return n; }
 function rankOf(points) { var r = RANKS[0][1]; RANKS.forEach(function (x) { if (points >= x[0]) r = x[1]; }); return r; }
 function allDone(st) { return AREAS.every(function (a) { return st.areas[a.id] && st.areas[a.id].done; }); }
 function badgeName(id) {
-  for (var i = 0; i < AREAS.length; i++) if (AREAS[i].id === id) return AREAS[i].badge;
-  for (var j = 0; j < EXTRA_BADGES.length; j++) if (EXTRA_BADGES[j][0] === id) return EXTRA_BADGES[j][1];
+  for (var i = 0; i < ALL_UNITS.length; i++) if (ALL_UNITS[i].id === id) return ALL_UNITS[i].badge;
+  var more = EXTRA_BADGES.concat(LIFE_BADGES);
+  for (var j = 0; j < more.length; j++) if (more[j][0] === id) return more[j][1];
   return id;
 }
 function giveBadge(st, id) { if (st.badges.indexOf(id) >= 0) return ""; st.badges.push(id); return " You earned the badge: " + badgeName(id) + "!"; }
-function fill(text, st) { return text.replace(/\{name\}/g, st.name).replace(/\{age\}/g, String(st.age)); }
+function spouseFirst(st) { return (st.spouseName || "").split(" ")[0]; }
+function fill(text, st) { return text.replace(/\{name\}/g, st.name).replace(/\{age\}/g, String(st.age)).replace(/\{spouse\}/g, spouseFirst(st)).replace(/\{child\}/g, st.children[0] || "your child"); }
 // The three answers of an activity, always in the same order for this player.
-function answerOrder(st, areaId, i) { return shuffle(makeRng(st.seed ^ ((AREAS.indexOf(areaById(areaId)) + 1) * 7919 + i * 104729)), [1, 2, 3]); }
+function answerOrder(st, areaId, i) { return shuffle(makeRng(st.seed ^ ((ALL_UNITS.indexOf(areaById(areaId)) + 1) * 7919 + i * 104729)), [1, 2, 3]); }
 function journal(st) {
   var lines = [st.name + ", age " + st.age + ", from " + st.home + ". Started " + st.started + (st.finished ? ", graduated " + st.finished : "") + ".",
     "Rank: " + rankOf(st.points) + ". Know-How points: " + st.points + " of " + MAX_POINTS + ". Activities learned: " + learnedCount(st) + " of " + TOTAL_LESSONS + "."];
@@ -63,6 +69,10 @@ function journal(st) {
   });
   lines.push("Badges: " + (st.badges.length ? listAnd(st.badges.map(badgeName)) : "none yet") + ".");
   if (st.future) lines.push("After graduation: " + (st.future === "ranch" ? "owner of the " + st.ranchName + " ranch in " + st.ranchPlace + "." : st.future + "."));
+  if (st.married) lines.push("Married to " + st.spouseName + ", " + st.spouseAbout + ".");
+  if (st.children.length) lines.push("Children: " + listAnd(st.children) + ".");
+  if (st.rodeoVisits) lines.push("Rodeos: " + st.rodeoVisits + ". Best finish: " + st.rodeoBest + ". Prize money: $" + st.prize + ".");
+  if (st.gatherings) lines.push("Summer gatherings with Annie and Joseph: " + st.gatherings + ".");
   return lines.join("\n");
 }
 
@@ -101,6 +111,12 @@ function view(st) {
   if (st.page === "ranchplace") return ranchPlace(st);
   if (st.page === "ranchname") return ranchName(st);
   if (st.page === "ending") return ending(st);
+  if (st.page === "life") return life(st, "");
+  if (st.page === "courtkind") return courtKind(st);
+  if (st.page === "courtpick") return courtPick(st);
+  if (st.page === "kidscount") return kidsCount(st);
+  if (st.page === "kidname") return kidName(st);
+  if (st.page === "rodeo") return rodeo(st);
   st.page = "board"; return board(st, "");
 }
 // The training board: choose what to learn next.
@@ -120,33 +136,47 @@ function board(st, lead) {
       var s = areaState(st, a.id);
       cs.push(choice(a.name + ", with " + a.teacher + (s.learned.length ? ", " + s.learned.length + " of " + a.lessons.length + " learned" : ""), function () { return startArea(st, a.id, false); }));
     });
+    if (!st.future) cs = cs.concat(outings(st, "board"));
     AREAS.filter(function (a) { return areaState(st, a.id).done; }).forEach(function (a) {
       cs.push(choice("Practice " + a.name + " again", function () { return startArea(st, a.id, true); }));
     });
   }
+  if (st.future) cs.push(choice("Back to my life", function () { return life(st, ""); }));
   cs.push(choice("Hear my journal", function () { var s = board(st, ""); s.text = journal(st) + "\n\n" + s.text; return s; }));
   return screen(APP_NAME + ": the Double S Ranch", text, cs);
 }
+// Rodeo and the summer gathering, from the Double S or, after graduation, from your own life.
+function outings(st, from) {
+  return [
+    choice(st.rodeoVisits ? "Go to the rodeo again" : "Go to the Fourth of July rodeo in Bozeman", function () { st.returnTo = from; st.page = "rodeo"; return rodeo(st); }),
+    choice(st.gatherings ? "Go back to the summer gathering" : "Accept Annie and Joseph's invitation to their summer gathering", function () { st.returnTo = from; return startArea(st, "powwow", false); })
+  ];
+}
+function goBack(st, lead) { return st.returnTo === "life" ? life(st, lead) : board(st, lead); }
 function startArea(st, id, practice) {
   var a = areaById(id), s = areaState(st, id);
+  if (!isEvent(id) && !st.future) st.returnTo = "board";
   st.area = id; st.practice = practice; st.page = "intro";
   st.queue = []; st.tries = {};
-  for (var i = 0; i < a.lessons.length; i++) if (practice || s.learned.indexOf(i) < 0) st.queue.push(i);
+  for (var i = 0; i < a.lessons.length; i++) if (practice || isEvent(id) || s.learned.indexOf(i) < 0) st.queue.push(i);
   return areaIntro(st);
 }
 function areaIntro(st) {
   var a = areaById(st.area);
-  return screen(APP_NAME + ": " + a.name, (st.practice ? "Practice, just for fun; it won't change your points. " : "") + a.intro + " There are " + st.queue.length + " activit" + (st.queue.length === 1 ? "y" : "ies") + " to learn. Each has three choices.",
-    [choice("Begin", function () { st.page = "lesson"; return lesson(st); }), choice("Back to the ranch", function () { return board(st, ""); })], { sound: a.sound });
+  var ev = isEvent(st.area);
+  return screen(APP_NAME + ": " + fill(a.name, st), (st.practice ? "Practice, just for fun; it won't change your points. " : "") + fill(a.intro, st) + " There " + (st.queue.length === 1 ? "is 1 choice" : "are " + st.queue.length + " choices") + " to make" + (ev ? "" : " and learn") + ". Each has three answers.",
+    [choice("Begin", function () { st.page = "lesson"; return lesson(st); }), choice(ev ? "Not now; go back" : "Back to the ranch", function () { return ev ? goBack(st, "") : board(st, ""); })], { sound: a.sound });
 }
 function lesson(st) {
   var a = areaById(st.area), i = st.queue[0], L = a.lessons[i], order = answerOrder(st, st.area, i), s = areaState(st, st.area);
   var done = a.lessons.length - st.queue.length + (st.practice ? 0 : 0);
   var cs = order.map(function (k) { return choice(L[k], function () { return answer(st, i, k === 1); }); });
   cs.push(choice("Hear it again", function () { return lesson(st); }));
-  cs.push(choice("Take a break: back to the ranch", function () { return board(st, "You can pick up " + a.name + " where you left off. "); }));
-  var count = (st.practice ? "" : s.learned.length + " of " + a.lessons.length + " learned. ");
-  return screen(APP_NAME + ": " + a.name, count + a.teacher + " asks: " + L[0] + " Your choices: " + order.map(function (k, n) { return (n + 1) + ", " + L[k]; }).join(" ") , cs);
+  var ev = isEvent(st.area);
+  cs.push(choice(ev ? "Take a break: go back" : "Take a break: back to the ranch", function () { return ev ? goBack(st, "You can come back to it any time. ") : board(st, "You can pick up " + a.name + " where you left off. "); }));
+  var count = (st.practice || ev ? "" : s.learned.length + " of " + a.lessons.length + " learned. ");
+  var cs2 = cs.map(function (c) { return choice(fill(c.label, st), c.go); });
+  return screen(APP_NAME + ": " + fill(a.name, st), count + (ev ? "" : a.teacher + " asks: ") + fill(L[0], st) + " Your choices: " + order.map(function (k, n) { return (n + 1) + ", " + fill(L[k], st); }).join(" "), cs2);
 }
 function answer(st, i, right) {
   var a = areaById(st.area), L = a.lessons[i], s = areaState(st, st.area), firstTry = !st.tries[i];
@@ -155,15 +185,16 @@ function answer(st, i, right) {
   if (right) {
     st.queue.shift();
     var pts = 0;
-    if (!st.practice) {
+    if (isEvent(st.area)) { if (firstTry && s.first.indexOf(i) < 0) s.first.push(i); }
+    else if (!st.practice) {
       if (s.learned.indexOf(i) < 0) { s.learned.push(i); pts = firstTry ? 10 : 5; st.points += pts; }
       if (firstTry && s.first.indexOf(i) < 0) s.first.push(i);
     }
-    text = PRAISE[(i + st.tries[i]) % PRAISE.length] + " " + L[4] + (pts ? " You earn " + pts + " Know-How points." : "");
+    text = PRAISE[(i + st.tries[i]) % PRAISE.length] + " " + fill(L[4], st) + (pts ? " You earn " + pts + " Know-How points." : "");
     sound = "right";
   } else {
     st.queue.push(st.queue.shift());
-    text = GENTLE[(i + st.tries[i]) % GENTLE.length] + " The best answer is: " + L[1] + " " + L[4] + " This one will come around again.";
+    text = GENTLE[(i + st.tries[i]) % GENTLE.length] + " The best answer is: " + fill(L[1] + " " + L[4], st) + " This one will come around again.";
     sound = "wrong";
   }
   st.feedback = text; st.page = "feedback";
@@ -172,13 +203,15 @@ function answer(st, i, right) {
 function feedback(st) {
   var a = areaById(st.area);
   if (!st.queue.length) {
-    return screen(APP_NAME + ": " + a.name, st.feedback, [choice("Finish " + a.name, function () { return areaDone(st); })]);
+    return screen(APP_NAME + ": " + fill(a.name, st), st.feedback, [choice(isEvent(st.area) ? "Continue" : "Finish " + a.name, function () { return areaDone(st); })]);
   }
-  return screen(APP_NAME + ": " + a.name, st.feedback, [choice("Next activity", function () { st.page = "lesson"; return lesson(st); }),
-    choice("Take a break: back to the ranch", function () { return board(st, "You can pick up " + a.name + " where you left off. "); })]);
+  var ev = isEvent(st.area);
+  return screen(APP_NAME + ": " + fill(a.name, st), st.feedback, [choice(ev ? "Next" : "Next activity", function () { st.page = "lesson"; return lesson(st); }),
+    choice(ev ? "Take a break: go back" : "Take a break: back to the ranch", function () { return ev ? goBack(st, "You can come back to it any time. ") : board(st, "You can pick up " + a.name + " where you left off. "); })]);
 }
 function areaDone(st) {
   var a = areaById(st.area), s = areaState(st, st.area), text;
+  if (isEvent(st.area)) return eventDone(st);
   if (st.practice) return board(st, "Practice is over. Well done! ");
   s.done = true;
   text = a.outro + " You have learned " + a.name + "!" + giveBadge(st, a.id);
@@ -202,7 +235,7 @@ function graduation(st) {
 function future(st) {
   st.page = "future";
   var cs = [choice("Own a ranch of my own", function () { st.page = "ranchplace"; return ranchPlace(st); })].concat(
-    JOBS.map(function (j) { return choice(j[0], function () { st.future = j[0]; st.page = "ending"; st.feedback = j[1] + giveBadge(st, "worker"); return ending(st); }); }));
+    JOBS.map(function (j) { return choice(j[0], function () { st.future = j[0]; st.lifeNote = j[1]; return life(st, j[1] + giveBadge(st, "worker") + " "); }); }));
   return screen(APP_NAME + ": your future", "You can own a ranch of your own, or take up a trade. Many blind people in the 1880s did these jobs, and did them well. Choose your future.", cs);
 }
 function ranchPlace(st) {
@@ -215,14 +248,113 @@ function ranchName(st) {
     input: { label: "Type your ranch's name, then press Enter", go: function (t) {
       var n = String(t).replace(/\s+/g, " ").trim().slice(0, 40);
       if (!n) return ranchName(st);
-      st.ranchName = n; st.future = "ranch"; st.page = "ending";
-      st.feedback = "You buy land in " + st.ranchPlace + " and register your brand for the " + n + " ranch. Sally and Samuel give you two heifers and a young horse as a graduation gift. You string guide ropes between the house and the barn, tie a rope handle on every door, and plant your garden in straight rows. Before long, the " + n + " is a fine ranch, and one day you open your own gate to newly blind students, just as the Double S opened its gate to you." + giveBadge(st, "owner");
-      return ending(st);
+      st.ranchName = n; st.future = "ranch";
+      st.lifeNote = "You buy land in " + st.ranchPlace + " and register your brand for the " + n + " ranch. Sally and Samuel give you two heifers and a young horse as a graduation gift. You string guide ropes between the house and the barn, tie a rope handle on every door, and plant your garden in straight rows. Before long, the " + n + " is a fine ranch, and one day you open your own gate to newly blind students, just as the Double S opened its gate to you.";
+      return life(st, st.lifeNote + giveBadge(st, "owner") + " ");
     } } });
 }
+// ---- Your life after graduation ------------------------------------------------------------------------
+function life(st, lead) {
+  st.page = "life"; st.area = null; st.returnTo = "life";
+  var cs = [];
+  if (!st.married) cs.push(choice("Go courting", function () { return courtKind(st); }));
+  else if (!st.children.length) cs.push(choice("Start a family with " + spouseFirst(st), function () { return kidsCount(st); }));
+  else if (st.children.length < st.kidsWanted) cs.push(choice("Name your next child", function () { st.page = "kidname"; return kidName(st); }));
+  else if (!areaState(st, "family").done) cs.push(choice("Keep raising your family", function () { return startArea(st, "family", false); }));
+  cs = cs.concat(outings(st, "life"));
+  cs.push(choice("Finish the story", function () { return ending(st); }));
+  cs.push(choice("Visit the Double S to practice", function () { return board(st, ""); }));
+  cs.push(choice("Hear my journal", function () { var s2 = life(st, ""); s2.text = journal(st) + "\n\n" + s2.text; return s2; }));
+  var where = st.future === "ranch" ? "on your own ranch, the " + st.ranchName : "as a " + st.future.toLowerCase();
+  var family = st.married ? " You are married to " + st.spouseName + (st.children.length ? ", and your children are " + listAnd(st.children) : "") + "." : "";
+  return screen(APP_NAME + ": your life", lead + "Your life now, " + where + "." + family + " What would you like to do?", cs);
+}
+// Courting: choose who, then make three-choice decisions like training.
+function courtKind(st) {
+  st.page = "courtkind";
+  var older = "";
+  if (st.age < 19) { older = "A few years go by, and you are now 19. "; st.age = 19; }
+  return screen(APP_NAME + ": courting", older + "Sally says the best families grow from friendship. Would you like to court a man or a woman?", [
+    choice("A man", function () { st.spouseKind = "man"; st.page = "courtpick"; return courtPick(st); }),
+    choice("A woman", function () { st.spouseKind = "woman"; st.page = "courtpick"; return courtPick(st); }),
+    choice("Not now; go back", function () { return life(st, ""); })]);
+}
+function courtPick(st) {
+  var list = SUITORS[st.spouseKind] || SUITORS.man;
+  return screen(APP_NAME + ": courting", "Who catches your interest?", list.map(function (p) {
+    return choice(p[0] + ", " + p[1] + ", " + p[2], function () { st.spouseName = p[0]; st.spouseAbout = p[2]; return startArea(st, "court", false); });
+  }).concat([choice("Go back", function () { return courtKind(st); })]));
+}
+function kidsCount(st) {
+  st.page = "kidscount";
+  return screen(APP_NAME + ": your family", "You and " + spouseFirst(st) + " talk long into the night about the family you dream of. How many children will you raise?", [
+    choice("One child", function () { st.kidsWanted = 1; st.page = "kidname"; return kidName(st); }),
+    choice("Two children", function () { st.kidsWanted = 2; st.page = "kidname"; return kidName(st); }),
+    choice("Three children", function () { st.kidsWanted = 3; st.page = "kidname"; return kidName(st); }),
+    choice("Not yet; go back", function () { return life(st, ""); })]);
+}
+function kidName(st) {
+  var n = st.children.length + 1, word = ["first", "second", "third"][n - 1];
+  return screen(APP_NAME + ": your family", (n === 1 ? "Your first baby is born in the spring, healthy and loud! " : "Another baby joins the family! ") + "What is your " + word + " child's name?", [], { sound: "laugh",
+    input: { label: "Type your " + word + " child's name, then press Enter", go: function (t) {
+      var nm = String(t).replace(/\s+/g, " ").trim().slice(0, 30);
+      if (!nm) return kidName(st);
+      st.children.push(nm);
+      if (st.children.length < st.kidsWanted) return kidName(st);
+      return startArea(st, "family", false);
+    } } });
+}
+// The rodeo: choose an event.
+function rodeo(st) {
+  st.page = "rodeo";
+  var events = EVENTS.filter(function (e) { return e.rodeo; });
+  return screen(APP_NAME + ": the Fourth of July rodeo", "It's the Fourth of July in Bozeman! The fairground is full of whoops and hoofbeats, the smell of roasting corn, and a brass band playing. Cowboys from every outfit in the valley have come to show their skills. Which contest will you enter?",
+    events.map(function (e) { return choice(e.name, function () { return startArea(st, e.id, false); }); }).concat([choice("Not today; go back", function () { return goBack(st, ""); })]), { sounds: [[0, "cheer"], [1200, "horse"]] });
+}
+// When courting, raising children, a rodeo event or a gathering is finished.
+function eventDone(st) {
+  var a = areaById(st.area), s = areaState(st, st.area), text = "";
+  s.done = true;
+  if (a.id === "court") {
+    st.married = true;
+    text = "Under the big cottonwood tree, " + spouseFirst(st) + " says yes! The wedding is held at the Double S in the fall. Samuel stands up beside you, Sally cries happy tears, Little Sam carries the rings, and the whole valley dances to the fiddle until midnight. You are married to " + st.spouseName + "!" + giveBadge(st, "court");
+    st.area = null;
+    var w = life(st, text + " "); w.sounds = [[0, "fiddle"], [3500, "cheer"]]; return w;
+  }
+  if (a.id === "family") {
+    text = "The years are full and happy. " + listAnd(st.children) + (st.children.length > 1 ? " grow up strong and kind" : " grows up strong and kind") + ", with a little brass bell on every pair of boots, and " + spouseFirst(st) + " says you are the best parent in Montana." + giveBadge(st, "family") + (st.children.length === 3 ? giveBadge(st, "parentsmany") : "");
+    st.area = null;
+    var k = life(st, text + " "); k.sounds = [[0, "laugh"], [900, "badge"]]; return k;
+  }
+  if (a.rodeo) {
+    var good = s.first.length; s.first = []; s.done = false;
+    var roll = makeRng(st.seed ^ (st.rodeoVisits * 7717 + 13))();
+    var place = good === 3 ? (roll < 0.6 ? 0 : 1) : good === 2 ? (roll < 0.5 ? 1 : 2) : good === 1 ? 2 : 3;
+    var pr = RODEO_PRIZES[place];
+    st.rodeoVisits++; st.prize += pr[1];
+    var order = ["first place", "second place", "third place", "a fine try"];
+    if (!st.rodeoBest || order.indexOf(pr[0]) < order.indexOf(st.rodeoBest)) st.rodeoBest = pr[0];
+    text = "The judges call out the results for " + a.name + ". " + (place < 3 ? "You win " + pr[0] + ", and a prize of $" + pr[1] + "!" : "You don't place this time, but the crowd cheers for you all the same.") +
+      " Folks can't stop talking about the blind rider from the Double S." + giveBadge(st, a.id) + (place === 0 ? giveBadge(st, "rodeochamp") : "");
+    st.area = null;
+    var r = goBack(st, text + " "); r.sounds = [[0, place < 3 ? "cheer" : "horse"]]; return r;
+  }
+  if (a.id === "powwow") {
+    s.done = false; st.gatherings++;
+    text = fill(a.outro, st) + giveBadge(st, "powwow");
+    st.area = null;
+    var g = goBack(st, text + " "); g.sounds = [[0, "drum"]]; return g;
+  }
+  st.area = null;
+  return goBack(st, "");
+}
 function ending(st) {
-  return screen(APP_NAME + ": the end of the trail", st.feedback + " Every year at roundup, you visit the Double S. Little Sam is grown and riding herd, Rose is learning her letters, and Sally and Samuel are still teaching the Western ways. Thank you for playing Western Ways With Sona.",
-    [choice("Visit the Double S to practice", function () { return board(st, ""); }), choice("Hear my journal", function () { var s = ending(st); s.text = journal(st) + "\n\n" + s.text; return s; })], { done: true, sounds: [[0, "fiddle"]] });
+  st.page = "ending";
+  var where = st.future === "ranch" ? "On the " + st.ranchName + " in " + st.ranchPlace + ", you" : "As a " + st.future.toLowerCase() + ", you";
+  var family = st.married ? " " + st.spouseName + " is by your side" + (st.children.length ? ", and " + listAnd(st.children) + " fill the house with laughter" : "") + "." : "";
+  var fun = (st.rodeoVisits ? " Every Fourth of July you ride in the rodeo." : "") + (st.gatherings ? " Every summer, Annie and Joseph welcome you back to their gathering." : "");
+  return screen(APP_NAME + ": the end of the trail", (st.lifeNote ? st.lifeNote + " " : "") + where + " build a good life with your own hands." + family + fun + " Every year at roundup, you visit the Double S. Little Sam is grown and riding herd, Rose is learning her letters, and Sally and Samuel are still teaching the Western ways. Thank you for playing Western Ways With Sona.",
+    [choice("Back to my life", function () { return life(st, ""); }), choice("Hear my journal", function () { var s2 = ending(st); s2.text = journal(st) + "\n\n" + s2.text; return s2; })], { done: true, sounds: [[0, "fiddle"]] });
 }
 var HELP_TEXT = [
   APP_NAME + ", version " + VERSION + ". A role-playing story of the Old West for blind and sighted players. Copyright 2026 Carol and Josh (jhdrummer3). Free software under the GNU Affero General Public License, version 3 or later. The whole story was written for this game.",
@@ -231,6 +363,8 @@ var HELP_TEXT = [
   "Training: there are eight areas: Finding Your Way, Cooking, Raising Children, Caring for Animals, Fixing Things, Planting, Running the Ranch and Keeping House. Finding Your Way comes first; after that, choose any order. Every activity has three choices. A wrong answer is explained, and the activity comes around again, so you always learn everything. Take a break any time; you pick up where you left off.",
   "Know-How points: 10 for an activity answered right the first time, 5 after a retry. Your rank grows from Greenhorn to Ranch Hand, Top Hand, Trail Boss and Master Rancher. Each area earns a badge.",
   "Graduation: when every area is learned, you graduate. Then choose to own a ranch, naming it and choosing where, or take up a trade of the 1880s: piano tuner, broom maker, chair caner and basket weaver, music teacher and fiddler, teacher at a school for the blind, chuck wagon cook, horse trainer, harness and saddle maker, general store keeper, or newspaper writer.",
+  "Your life after graduation: go courting, choosing whether to court a man or a woman and then one of three people, and win their heart with three-choice decisions, from the church social to the proposal under the cottonwood tree. After the wedding, choose to raise one, two or three children, type each child's name, and raise them with what Sally and Samuel taught you. Finish the story whenever you like; the ending tells of your life, your family and your adventures.",
+  "Outings: once you have learned Finding Your Way, and again after you graduate, go to the Fourth of July rodeo in Bozeman and enter bronc riding, team roping with a sighted partner calling the calf, or the horse race with a friend calling the turns. Your answers decide how you place and your prize money. Or accept Annie and Joseph's invitation to their Crow family's summer gathering, and learn to be a respectful guest: greet your hosts, honor the drum, ask before touching regalia, accept food with thanks, and join a dance when everyone is invited.",
   "Saving: sign in with a profile, which can have a password. Your story saves itself after every choice. Each profile has its own character. Guests can play, but nothing is saved.",
   "Keys: number keys choose. R or F5 hears it again. F1 help, F2 voice on or off, F3 sound effects on or off, Escape goes back. Control plus 1 to 5 open the tabs.",
   "A note on history: the white cane came later, in the 1930s, so the folks at the Double S use walking sticks. In the 1880s, blind people in America read raised letters and raised-dot writing by touch."
