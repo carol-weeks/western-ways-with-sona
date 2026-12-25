@@ -3,12 +3,15 @@
 // An activity is [question, right answer, wrong answer, wrong answer, why the right answer is right].
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 "use strict";
+var GENDERS = [
+  ["man", "A young man", "young man"], ["woman", "A young woman", "young woman"], ["", "I'd rather not say", "young person"]
+];
 var HOMES = [
   ["a farm town in Iowa", "Iowa"], ["a busy street in Chicago", "Chicago"], ["a mining camp in Colorado", "Colorado"]
 ];
 var OPENING = [
   "The year is 1884, and the Northern Pacific Railroad has only just reached Montana Territory. You step down from the train in Bozeman with one carpetbag and a walking stick you are still learning to use. A few months ago you lost your sight. You are {age} years old, and you wonder what kind of life is left for you.",
-  "A warm voice calls your name. \"{name}? I'm Sally, and this is my husband, Samuel. Welcome to Montana!\" A strong hand shakes yours. \"We run the Double S Ranch, out in the Gallatin Valley,\" says Samuel. \"Double S, for Sally and Samuel.\" Sally laughs. \"And we are both totally blind, just like you. We have been for years.\"",
+  "A warm voice calls your name. \"{name}? I'm Sally, and this is my husband, Samuel. Welcome to Montana!\" A strong hand shakes yours. \"Welcome, {person},\" says Samuel. \"We run the Double S Ranch, out in the Gallatin Valley. Double S, for Sally and Samuel.\" Sally laughs. \"And we are both totally blind, just like you. We have been for years.\"",
   "On the wagon ride, with old Duke the horse pulling steady and sure, Samuel explains. \"We've raised cattle, horses and two children on that ranch. Now we're opening the Double S to folks who've lost their sight, so they can learn the Western ways the way we did: with their hands, their ears and their good sense.\"",
   "\"You'll learn everything,\" Sally promises. \"Finding your way, cooking, raising little ones, caring for animals, fixing what breaks, planting, keeping house, and running a ranch. When you've learned it all, you'll graduate. Then you can own a ranch of your own, or take up any honest work you choose.\" The wagon rumbles over a wooden bridge, and Samuel smiles. \"That's the bridge. Home is just past the turn.\""
 ];
