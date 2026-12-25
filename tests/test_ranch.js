@@ -27,6 +27,7 @@ for (const a of G.AREAS) {
 }
 ok(G.TOTAL_LESSONS === 80 && G.MAX_POINTS === 800 && G.AREAS.some(a => a.id === "school") && G.AREAS.some(a => a.id === "horses"), "80 activities, 800 points, with Miss Hart and Toby Wells");
 for (const e of G.EVENTS) for (const L of e.lessons) { ok(L.length === 5 && new Set([L[1], L[2], L[3]]).size === 3, "event activity has three different answers: " + L[0]); ok(!seenQ.has(L[0]), "event activity only once: " + L[0]); seenQ.add(L[0]); }
+ok(G.EVENTS.some(e => e.id === "solo" && e.lessons.length === 6), "the single mother's six choices");
 ok(G.EVENTS.filter(e => e.rodeo).length === 3 && G.EVENTS.some(e => e.id === "powwow") && G.EVENTS.some(e => e.id === "court") && G.EVENTS.some(e => e.id === "family"), "courting, children, three rodeo events and the gathering");
 for (const h of G.LIFE_EVENTS.concat([G.HARD_WINTER, G.STATEHOOD, G.FIRST_SCHOOL])) ok(h.choices.length === 3 && h.choices.every(c => c[0] && typeof c[2] === "number" && typeof c[3] === "number" && typeof c[4] === "number") && new Set(h.choices.map(c => c[0])).size === 3, "a happening with three choices: " + h.id);
 for (const season of [0, 1, 2, 3]) ok(G.LIFE_EVENTS.filter(h => h.seasons.indexOf(season) >= 0 && !h.ranch).length >= 4, "enough happenings for every season");
@@ -43,6 +44,7 @@ function check(s) {
   return s;
 }
 // Pick a choice the way a player might. Activities: right with chance "skill".
+let soloRun = false;
 function step(st, s, rng, skill, futureIdx) {
   if (s.input) return s.input.go(st.page === "name" ? ["Clara", "Eli", "Josiah Brown", "Mae"][Math.floor(rng() * 4)] : st.page === "kidname" ? ["Abigail", "Tom", "Ezra"][st.children.length] : "Rocking R");
   if (st.page === "gender") return s.choices[futureIdx % 3].go();
@@ -54,7 +56,11 @@ function step(st, s, rng, skill, futureIdx) {
   if (st.page === "life") {
     // Court, start a family, one rodeo and one gathering; otherwise live the next season. The story never ends.
     ok(/^Live the next season/.test(s.choices[0].label), "living the next season is the first choice");
-    const want = s.choices.findIndex(x => /^Go courting|^Start a family|^Name your next child|^Keep raising your family|^Go to the Fourth of July rodeo|^Accept Annie and Joseph/.test(x.label));
+    // Both ways to a family: a woman (or "rather not say") may have a baby on her own; a man may not.
+    const solo = s.choices.findIndex(x => /^Have a baby on my own/.test(x.label));
+    if (!st.married && !st.single && !st.children.length) { ok((solo >= 0) === (st.gender !== "man"), "the single mother choice is offered to women and to I'd rather not say"); ok(s.choices.some(x => /^Go courting, to marry/.test(x.label)), "going courting is offered too"); }
+    if (solo >= 0 && soloRun) return s.choices[solo].go();
+    const want = s.choices.findIndex(x => /^Go courting|^Start a family|^Name your next child|^Name your baby|^Keep getting ready|^Keep raising your family|^Go to the Fourth of July rodeo|^Accept Annie and Joseph/.test(x.label));
     if (want >= 0 && rng() < 0.5) return s.choices[want].go();
     if (rng() < 0.03) return s.choices[s.choices.length - 1].go();
     if (rng() < 0.03) { const e = s.choices.find(x => x.label === "Hear the story of my life so far").go(); ok(st.page === "ending" && !e.done, "the story of my life so far does not end the game"); return e; }
@@ -99,8 +105,9 @@ function step(st, s, rng, skill, futureIdx) {
   }
   return s.choices[0].go();
 }
-let years = new Set(), seasonsLived = 0, endings = new Set(), perfectRuns = 0, spouses = new Set(), kidCounts = new Set(), genders = new Set();
+let singles = 0, years = new Set(), seasonsLived = 0, endings = new Set(), perfectRuns = 0, spouses = new Set(), kidCounts = new Set(), genders = new Set();
 for (let run = 0; run < 60; run++) {
+  soloRun = run % 5 === 1;
   const rng = G.makeRng(run + 1), skill = run % 3 === 0 ? 1 : 0.4 + rng() * 0.5;
   let st = G.newState(run * 31 + 7), s = check(G.view(st)), n = 0;
   const settled = () => st.future && st.married && st.children.length === st.kidsWanted && st.areas.family && st.areas.family.done && st.rodeoVisits && st.gatherings && st.year >= 1895;
@@ -130,6 +137,11 @@ for (let run = 0; run < 60; run++) {
   endings.add(st.future);
   if (st.future === "ranch") ok(st.ranchName === "Rocking R" && st.ranchPlace, "ranch has a name and a place");
   ok(st.married && st.spouseName && st.badges.indexOf("court") >= 0, "married: " + st.spouseName);
+  if (st.single) {
+    singles++;
+    ok(soloRun && st.gender !== "man" && st.children.length === 1 && st.kidsWanted === 1 && st.badges.indexOf("solo") >= 0 && st.badges.indexOf("family") >= 0, "a single mother had her baby, named it and raised it, then married later");
+    ok(/single mother/.test(G.journal(st)), "the journal tells she was a single mother");
+  } else ok(!(soloRun && st.gender !== "man"), "the single mother runs took that path");
   ok(st.children.length === st.kidsWanted && st.children.length >= 1 && st.children.length <= 3 && st.badges.indexOf("family") >= 0, "children named and raised: " + st.children.join(", "));
   ok(st.age >= 19, "married characters are 19 or older: " + st.age);
   ok(st.rodeoVisits >= 1 && st.rodeoBest && st.gatherings >= 1 && st.badges.indexOf("powwow") >= 0, "went to the rodeo and the gathering");
@@ -148,6 +160,27 @@ for (let run = 0; run < 60; run++) {
 ok(endings.size >= 8 && endings.has("ranch"), "many different futures were chosen: " + endings.size);
 ok(genders.size === 3, "all three gender choices were made");
 ok(spouses.size === 6 && kidCounts.size === 3, "all six people courted and one to three children: " + spouses.size + ", " + kidCounts.size);
+ok(singles >= 6, "single mothers were played: " + singles);
+// A single mother who has not married: the life page, the family and the story of her life.
+{
+  const st = G.newState(99); st.name = "Mae"; st.gender = "woman"; st.age = 17; st.home = "Iowa"; st.future = "Piano tuner"; st.lifeNote = "You tune pianos.";
+  G.AREAS.forEach(a => { st.areas[a.id] = { learned: a.lessons.map((_, i) => i), first: [], done: true }; });
+  st.page = "life"; let s = check(G.view(st));
+  s = check(s.choices.find(x => /^Have a baby on my own/.test(x.label)).go());
+  ok(st.single && st.age === 19 && /now 19/.test(s.text) && /Expecting Your Baby/.test(s.title), "a single mother begins, grown to 19");
+  s = check(s.choices[0].go());
+  const a = G.EVENTS.find(e => e.id === "solo");
+  while (st.page === "lesson" || st.page === "feedback") { if (st.page === "lesson") { const L = a.lessons[st.queue[0]]; s = check(s.choices.find(x => x.label === L[1]).go()); } else s = check(s.choices[0].go()); }
+  ok(st.page === "kidname" && s.input && /baby is born/.test(s.text) && /baby's name/.test(s.text), "the baby is born and you name it");
+  s = check(s.input.go("Lily"));
+  ok(st.children.length === 1 && st.children[0] === "Lily" && st.area === "family", "Lily is named, and raising her begins");
+  st.page = "life"; st.area = null; s = check(G.view(st));
+  ok(/raising Lily on your own/.test(s.text) && s.choices.some(x => x.label === "Keep raising your family") && !s.choices.some(x => /^Start a family/.test(x.label)), "life page tells of raising Lily alone");
+  const end = check(s.choices.find(x => x.label === "Hear the story of my life so far").go());
+  ok(/raising Lily on your own/.test(end.text), "the story of her life tells of Lily");
+  ok(/single mother/.test(G.journal(st)), "journal: single mother");
+  ok(G.HELP_TEXT.indexOf("single mother") >= 0 && G.HELP_TEXT.indexOf("F4 music") >= 0, "help tells of the single mother choice and the music key");
+}
 ok(G.fixState(null) === null && G.fixState({ page: "lesson", area: "nope", seed: 3 }).page === "board", "broken saves are fixed");
-console.log(fails ? "FAILED " + fails : "OK: " + seasonsLived + " seasons of the endless story lived; 80 training activities and every event checked; 60 full stories played (" + perfectRuns + " perfect), " + endings.size + " different futures, " + spouses.size + " different spouses, 1 to 3 children, rodeos and gatherings, " + screens + " screens, saving and loading at every kind of page");
+console.log(fails ? "FAILED " + fails : "OK: " + seasonsLived + " seasons of the endless story lived; 80 training activities and every event checked; 60 full stories played (" + perfectRuns + " perfect, " + singles + " single mothers), " + endings.size + " different futures, " + spouses.size + " different spouses, 1 to 3 children, rodeos and gatherings, " + screens + " screens, saving and loading at every kind of page");
 process.exit(fails ? 1 : 0);

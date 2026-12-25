@@ -92,6 +92,72 @@ function makeSound(name) { var b = sbuf(SOUND_LEN[name] || 0.6); if (SOUNDS[name
 function kick(b, t, v) { tone(b, t, 0.18, 120, 40, "sine", v || 0.7, 0, "pluck"); }
 function snare(b, t, v, p) { noise(b, t, 0.14, v || 0.25, p || 0, true, 22); tone(b, t, 0.08, 220, 180, "tri", (v || 0.25) * 0.6, 0, "pluck"); }
 
+// ---- Background music: three tunes written for this game, made bar by bar, that loop without a seam ----
+var MUSIC = [["music1", "The Double S Waltz"], ["music2", "Campfire Guitar"], ["music3", "Prairie Morning"]];
+var MUSIC_NAMES = MUSIC.map(function (m) { return m[0]; });
+function triad(root, minor) { return [root, root + (minor ? 3 : 4), root + 7]; }
+// A note that always ends before the loop point, so the tune joins up smoothly.
+function mnote(b, total, t, d, m, kind, vol, pan, env, vib) { d = Math.min(d, total - t - 0.002); if (d > 0.01) tone(b, t, d, mtof(m), mtof(m), kind, vol, pan, env, vib); }
+var TUNES = {
+  // A gentle waltz in G: bass, oom-pah-pah on the guitar, and a fiddle melody.
+  music1: function () {
+    var beat = 0.5, bar = 3 * beat;
+    var chords = [[55], [55], [48], [55], [50], [55], [45, 1], [50], [55], [48], [55], [52, 1], [48], [55], [50], [55]];
+    var mel = [[67, 1], [71, 1], [74, 1], [79, 2], [78, 1], [76, 1], [72, 1], [76, 1], [74, 3], [72, 1], [69, 1], [72, 1], [71, 2], [67, 1], [69, 1], [71, 1], [72, 1], [74, 3],
+      [67, 1], [71, 1], [74, 1], [76, 2], [74, 1], [71, 1], [74, 1], [79, 1], [76, 3], [76, 1], [74, 1], [72, 1], [71, 1], [69, 1], [67, 1], [69, 2], [66, 1], [67, 3]];
+    var total = chords.length * bar, b = sbuf(total);
+    chords.forEach(function (c, i) {
+      var t = i * bar, tr = triad(c[0], c[1]);
+      mnote(b, total, t, beat * 0.9, c[0] - 12, "sine", 0.22, 0, "pluck");
+      for (var k = 1; k < 3; k++) tr.forEach(function (m, j) { mnote(b, total, t + k * beat + j * 0.01, beat * 0.8, m, "tri", 0.05, (j - 1) * 0.3, "pluck"); });
+    });
+    var t = 0;
+    mel.forEach(function (n, i) { var d = n[1] * beat; mnote(b, total, t, d * 0.95, n[0], "saw", 0.06, i % 2 ? 0.12 : -0.12, "", 0.012); mnote(b, total, t, d * 0.95, n[0] + 12, "tri", 0.025, 0, "", 0.012); t += d; });
+    return b;
+  },
+  // Slow fingerpicked guitar in D by the campfire, with a soft whistle.
+  music2: function () {
+    var beat = 0.714, bar = 4 * beat, eighth = beat / 2;
+    var chords = [[50], [50], [55], [50], [59, 1], [55], [57], [57], [50], [50], [55], [50], [55], [57], [50], [50]];
+    var total = chords.length * bar, b = sbuf(total);
+    var pick = [0, 2, 1, 2, 3, 2, 1, 2], whistle = [[2, 1], [1, 0], [0, 1], [2, 2]];
+    chords.forEach(function (c, i) {
+      var t = i * bar, tr = triad(c[0], c[1]), tones = [c[0] - 12, tr[1], tr[2], tr[0] + 12];
+      pick.forEach(function (p, k) { mnote(b, total, t + k * eighth, 0.6, tones[p], "tri", p === 0 ? 0.14 : 0.07, p === 0 ? 0 : (k % 2 ? 0.35 : -0.35), "pluck"); });
+      if (i >= 4 && i < 14) {
+        var w = whistle[i % 4];
+        mnote(b, total, t, bar / 2 * 0.95, tr[w[0]] + 12, "sine", 0.06, 0.1, "pad", 0.01);
+        mnote(b, total, t + bar / 2, bar / 2 * 0.95, tr[w[1]] + 12, "sine", 0.06, 0.1, "pad", 0.01);
+      }
+    });
+    return b;
+  },
+  // A bright, open morning in F: soft chords held like a breeze, and a flute.
+  music3: function () {
+    var beat = 0.6, bar = 4 * beat;
+    var chords = [[53], [48], [50, 1], [46], [53], [48], [46], [48], [50, 1], [46], [53], [48], [46], [48], [53], [53]];
+    var total = chords.length * bar, b = sbuf(total);
+    var steps = [[0, 1, 2, 1], [2, 1, 0, 1], [1, 2, 3, 2], [3, 2, 1, 0]];
+    chords.forEach(function (c, i) {
+      var t = i * bar, tr = triad(c[0], c[1]);
+      tr.forEach(function (m, j) { mnote(b, total, t, bar * 0.98, m, "sine", 0.045, (j - 1) * 0.4, "pad"); });
+      mnote(b, total, t, beat * 0.9, c[0] - 12, "sine", 0.16, 0, "pluck");
+      mnote(b, total, t + 2 * beat, beat * 0.9, c[0] - 5, "sine", 0.1, 0, "pluck");
+      var flute = [tr[0] + 12, tr[1] + 12, tr[2] + 12, tr[0] + 24], st = steps[i % 4];
+      if (i === chords.length - 1) mnote(b, total, t, bar * 0.9, tr[0] + 12, "tri", 0.07, 0.15, "", 0.01);
+      else st.forEach(function (s, k) { mnote(b, total, t + k * beat, beat * 0.92, flute[s], "tri", 0.07, 0.15, "", 0.01); });
+    });
+    return b;
+  }
+};
+// Every tune is brought to the same loudness, so the music volume means the same for all three.
+function makeMusic(name) {
+  var b = finish((TUNES[name] || TUNES.music1)()), peak = 0.0001, i;
+  for (i = 0; i < b.l.length; i++) peak = Math.max(peak, Math.abs(b.l[i]), Math.abs(b.r[i]));
+  var g = 0.5 / peak; for (i = 0; i < b.l.length; i++) { b.l[i] *= g; b.r[i] *= g; }
+  return b;
+}
+
 // 24-bit PCM WAV, 48,000 Hz, two channels.
 function wavBytes(b) {
   var n = b.l.length, data = n * 6, out = new Uint8Array(44 + data), v = new DataView(out.buffer);
@@ -108,6 +174,6 @@ function wavBytes(b) {
   }
   return out;
 }
-return { SOUND_RATE: SOUND_RATE, SOUND_GUIDE: SOUND_GUIDE, SOUND_NAMES: SOUND_NAMES, makeSound: makeSound, wavBytes: wavBytes };
+return { SOUND_RATE: SOUND_RATE, SOUND_GUIDE: SOUND_GUIDE, SOUND_NAMES: SOUND_NAMES, MUSIC: MUSIC, MUSIC_NAMES: MUSIC_NAMES, makeSound: makeSound, makeMusic: makeMusic, wavBytes: wavBytes };
 }
 var SK = SonaSoundKit();
