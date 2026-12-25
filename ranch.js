@@ -32,7 +32,8 @@ function newState(seed) {
   return { v: VERSION, seed: seed >>> 0, page: "name", name: "", gender: "", age: 0, home: "", editing: false, openingStep: 0, area: null, queue: [], tries: {}, practice: false,
     feedback: "", areas: {}, points: 0, badges: [], future: null, ranchPlace: "", ranchName: "", started: today(), finished: "",
     lifeNote: "", returnTo: "board", spouseName: "", spouseAbout: "", spouseKind: "", married: false, children: [], kidsWanted: 0,
-    rodeoVisits: 0, rodeoBest: "", prize: 0, gatherings: 0 };
+    rodeoVisits: 0, rodeoBest: "", prize: 0, gatherings: 0,
+    year: 0, season: 0, money: 0, herd: 0, joy: 60, hay: false, specials: [], recent: [], seasonsLived: 0, kidsBorn: 0, happening: "", outcome: "" };
 }
 function fixState(st) {
   if (!st || typeof st !== "object") return null;
@@ -75,6 +76,7 @@ function journal(st) {
   if (st.children.length) lines.push("Children: " + listAnd(st.children) + ".");
   if (st.rodeoVisits) lines.push("Rodeos: " + st.rodeoVisits + ". Best finish: " + st.rodeoBest + ". Prize money: $" + st.prize + ".");
   if (st.gatherings) lines.push("Summer gatherings with Annie and Joseph: " + st.gatherings + ".");
+  if (st.year) lines.push(statusLine(st));
   return lines.join("\n");
 }
 
@@ -131,6 +133,8 @@ function view(st) {
   if (st.page === "kidscount") return kidsCount(st);
   if (st.page === "kidname") return kidName(st);
   if (st.page === "rodeo") return rodeo(st);
+  if (st.page === "season") return seasonEvent(st);
+  if (st.page === "seasonresult") return seasonResult(st);
   st.page = "board"; return board(st, "");
 }
 // The training board: choose what to learn next.
@@ -139,7 +143,9 @@ function board(st, lead) {
   if (allDone(st) && !st.future) return graduation(st);
   var way = areaState(st, "way");
   var text = lead + (st.future ? "You have graduated, but you are always welcome back at the Double S to practice. " : "");
-  var cs = [];
+  // The journal and your character always come first, so they are always keys 1 and 2.
+  var cs = [choice("Hear my journal", function () { var s = board(st, ""); s.text = journal(st) + "\n\n" + s.text; return s; })];
+  if (!st.future) cs.push(choice("Change my character's name, gender or age", function () { st.editing = true; st.page = "edit"; return view(st); }));
   if (!way.done) {
     text += "Every student starts with Finding Your Way. Samuel is waiting on the porch.";
     cs.push(choice("Begin Finding Your Way with Samuel", function () { return startArea(st, "way", false); }));
@@ -154,8 +160,6 @@ function board(st, lead) {
   }
   // Life, your character and the journal come before the practice list, so the number keys reach them.
   if (st.future) cs.push(choice("Back to my life", function () { return life(st, ""); }));
-  if (!st.future) cs.push(choice("Change my character's name, gender or age", function () { st.editing = true; st.page = "edit"; return view(st); }));
-  cs.push(choice("Hear my journal", function () { var s = board(st, ""); s.text = journal(st) + "\n\n" + s.text; return s; }));
   if (way.done) AREAS.filter(function (a) { return areaState(st, a.id).done; }).forEach(function (a) {
     cs.push(choice("Practice " + a.name + " again", function () { return startArea(st, a.id, true); }));
   });
@@ -270,20 +274,120 @@ function ranchName(st) {
     } } });
 }
 // ---- Your life after graduation ------------------------------------------------------------------------
+function startLife(st) {
+  if (st.year) return;
+  st.year = 1886; st.season = 0; st.money = 100; st.joy = 60;
+  st.herd = st.future === "ranch" ? 40 : 0;
+}
+function joyWord(j) { return j < 30 ? "worn down" : j < 55 ? "getting by" : j < 80 ? "happy" : "joyful"; }
+function childAges(st) {
+  if (!st.children.length || !st.kidsBorn) return "";
+  return st.children.map(function (k, i) { var age = st.year - st.kidsBorn - i * 2; return age < 0 ? k + " is on the way" : age === 0 ? k + " is a baby" : k + " is " + age; }).join(", ");
+}
+function statusLine(st) {
+  var t = cap(SEASONS[st.season]) + " of " + st.year + ". You are " + st.age + ". Money saved: $" + st.money + ".";
+  if (st.future === "ranch") t += " Your herd: " + st.herd + " head of cattle.";
+  t += " Your family is " + joyWord(st.joy) + ".";
+  var ages = childAges(st);
+  if (ages) t += " " + ages + ".";
+  return t;
+}
 function life(st, lead) {
+  startLife(st);
   st.page = "life"; st.area = null; st.returnTo = "life";
-  var cs = [];
+  var cs = [choice("Live the next season: " + SEASONS[st.season] + " of " + st.year, function () { return seasonEvent(st); })];
   if (!st.married) cs.push(choice("Go courting", function () { return courtKind(st); }));
   else if (!st.children.length) cs.push(choice("Start a family with " + spouseFirst(st), function () { return kidsCount(st); }));
   else if (st.children.length < st.kidsWanted) cs.push(choice("Name your next child", function () { st.page = "kidname"; return kidName(st); }));
   else if (!areaState(st, "family").done) cs.push(choice("Keep raising your family", function () { return startArea(st, "family", false); }));
   cs = cs.concat(outings(st, "life"));
-  cs.push(choice("Finish the story", function () { return ending(st); }));
+  cs.push(choice("Hear the story of my life so far", function () { return ending(st); }));
   cs.push(choice("Visit the Double S to practice", function () { return board(st, ""); }));
   cs.push(choice("Hear my journal", function () { var s2 = life(st, ""); s2.text = journal(st) + "\n\n" + s2.text; return s2; }));
   var where = st.future === "ranch" ? "on your own ranch, the " + st.ranchName : "as a " + st.future.toLowerCase();
   var family = st.married ? " You are married to " + st.spouseName + (st.children.length ? ", and your children are " + listAnd(st.children) : "") + "." : "";
-  return screen(APP_NAME + ": your life", lead + "Your life now, " + where + "." + family + " What would you like to do?", cs);
+  return screen(APP_NAME + ": your life", lead + "Your life, " + where + "." + family + " " + statusLine(st) + " The story goes on as long as you like. What would you like to do?", cs);
+}
+// ---- the endless seasons --------------------------------------------------------------------------------
+function pickHappening(st) {
+  var owner = st.future === "ranch";
+  if (st.year === 1886 && st.season === 3 && st.specials.indexOf("hardwinter") < 0) return HARD_WINTER;
+  if (st.year === 1889 && st.season === 2 && st.specials.indexOf("statehood") < 0) return STATEHOOD;
+  if (st.children.length && st.kidsBorn && st.year - st.kidsBorn >= 6 && st.specials.indexOf("firstschool") < 0) return FIRST_SCHOOL;
+  if (st.season === 1 && st.recent.indexOf("haying" + st.year) < 0) { return LIFE_EVENTS.filter(function (e) { return e.id === "haying"; })[0]; }
+  var pool = LIFE_EVENTS.filter(function (e) { return e.id !== "haying" && e.seasons.indexOf(st.season) >= 0 && (!e.ranch || owner) && st.recent.indexOf(e.id) < 0; });
+  if (!pool.length) pool = LIFE_EVENTS.filter(function (e) { return e.id !== "haying" && e.seasons.indexOf(st.season) >= 0 && (!e.ranch || owner); });
+  var rng = makeRng(st.seed ^ (st.seasonsLived * 2654435761 + 97));
+  return pool[Math.floor(rng() * pool.length)];
+}
+function findHappening(id) {
+  if (id === "hardwinter") return HARD_WINTER;
+  if (id === "statehood") return STATEHOOD;
+  if (id === "firstschool") return FIRST_SCHOOL;
+  return LIFE_EVENTS.filter(function (e) { return e.id === id; })[0] || null;
+}
+function seasonEvent(st) {
+  startLife(st);
+  var h = st.happening ? findHappening(st.happening) : null;
+  if (!h) { h = pickHappening(st); st.happening = h.id; }
+  st.page = "season";
+  var order = shuffle(makeRng(st.seed ^ (st.seasonsLived * 40503 + 11)), [0, 1, 2]);
+  var cs = order.map(function (k) { return choice(fill(h.choices[k][0], st), function () { return chooseHappening(st, h, k); }); });
+  cs.push(choice("Hear it again", function () { return seasonEvent(st); }));
+  cs.push(choice("Not yet: back to my life", function () { return life(st, ""); }));
+  var sound = st.season === 3 ? "wind" : st.season === 1 ? "birds" : st.season === 2 ? "cattle" : "birds";
+  return screen(APP_NAME + ": " + SEASONS[st.season] + " of " + st.year, cap(SEASONS[st.season]) + " of " + st.year + ". " + fill(h.text, st) + " Your choices: " + order.map(function (k, n) { return (n + 1) + ", " + fill(h.choices[k][0], st); }).join(" "), cs, { sound: sound });
+}
+function chooseHappening(st, h, k) {
+  var c = h.choices[k], owner = st.future === "ranch", text = fill(c[1], st), money = c[2], herd = c[3], joy = c[4], flag = c[5];
+  if (flag === "hay") st.hay = true;
+  if (flag === "feedhay") {
+    if (st.hay) text = "Your haystack feeds the herd through the deep snow. Putting up hay in summer has paid off.";
+    else { text = "Your little haystack runs out in a week, and five head are lost before the snow melts. Next summer, you'll put up plenty of hay."; herd = -5; joy = -5; }
+  }
+  if (flag === "hardhay" || flag === "hardwait" || flag === "hardshare") {
+    if (st.hay) {
+      text = flag === "hardshare" ? "You share hay with a neighbor whose herd is starving. You lose a few head yourself, but your neighbor will never forget it, and the whole valley hears what you did." : "Your haystacks carry your animals through the worst winter anyone can remember. You lose only a few head, while ranchers all around you lose most of theirs.";
+      herd = owner ? -Math.round(st.herd * (flag === "hardshare" ? 0.15 : 0.1)) : 0; joy = flag === "hardshare" ? 10 : 2; money = 0;
+    } else {
+      text = "Without enough hay, the Hard Winter is cruel. " + (owner ? "Half your herd is lost before spring, like so many herds across Montana." : "Your horse and milk cow barely make it, and you spend your savings on feed.") + " It's a lesson the whole territory learns that year.";
+      herd = owner ? -Math.round(st.herd * 0.5) : 0; joy = -10; money = owner ? 0 : -40;
+    }
+    st.specials.push("hardwinter");
+  }
+  if (h.id === "statehood" || h.id === "firstschool") st.specials.push(h.id);
+  if (h.id === "haying") st.recent.push("haying" + st.year);
+  else { st.recent.push(h.id); if (st.recent.length > 8) st.recent = st.recent.filter(function (x) { return /^haying/.test(x); }).concat(st.recent.filter(function (x) { return !/^haying/.test(x); }).slice(-6)); }
+  st.money = Math.max(0, st.money + money);
+  if (owner) st.herd = Math.max(0, st.herd + herd);
+  st.joy = Math.max(0, Math.min(100, st.joy + joy));
+  var parts = [];
+  if (money) parts.push((money > 0 ? "You earn $" : "It costs $") + Math.abs(money) + ".");
+  if (owner && herd) parts.push(herd > 0 ? "Your herd grows by " + herd + "." : "Your herd loses " + Math.abs(herd) + " head.");
+  if (joy >= 8) parts.push("Your family is glad."); else if (joy <= -5) parts.push("Your family is a little down.");
+  st.outcome = text + (parts.length ? " " + parts.join(" ") : "") + advanceSeason(st);
+  st.happening = ""; st.page = "seasonresult";
+  return seasonResult(st);
+}
+// Moving on to the next season: wages for a trade, calves in spring, and a new year after winter.
+function advanceSeason(st) {
+  var owner = st.future === "ranch", note = "";
+  st.seasonsLived++;
+  if (!owner) st.money += 40;
+  st.season++;
+  if (st.season > 3) {
+    st.season = 0; st.year++; st.age++; st.hay = false;
+    note += " A new year begins: it's " + st.year + ", and you are " + st.age + ".";
+    if (owner) { var calves = Math.max(2, Math.round(st.herd * 0.2)); st.herd += calves; note += " This spring, " + calves + " calves are born on your ranch."; }
+    var ages = childAges(st);
+    if (ages) note += " " + ages + ".";
+  }
+  return note;
+}
+function seasonResult(st) {
+  return screen(APP_NAME + ": " + SEASONS[st.season] + " of " + st.year, st.outcome + " " + statusLine(st), [
+    choice("Live the next season: " + SEASONS[st.season] + " of " + st.year, function () { return seasonEvent(st); }),
+    choice("Back to my life", function () { return life(st, ""); })], { sound: "page" });
 }
 // Courting: choose who, then make three-choice decisions like training.
 function courtKind(st) {
@@ -316,6 +420,7 @@ function kidName(st) {
       var nm = String(t).replace(/\s+/g, " ").trim().slice(0, 30);
       if (!nm) return kidName(st);
       st.children.push(nm);
+      if (st.children.length === 1) st.kidsBorn = st.year || 1886;
       if (st.children.length < st.kidsWanted) return kidName(st);
       return startArea(st, "family", false);
     } } });
@@ -367,10 +472,11 @@ function eventDone(st) {
 function ending(st) {
   st.page = "ending";
   var where = st.future === "ranch" ? "On the " + st.ranchName + " in " + st.ranchPlace + ", you" : "As a " + st.future.toLowerCase() + ", you";
+  st.page = "ending";
   var family = st.married ? " " + st.spouseName + " is by your side" + (st.children.length ? ", and " + listAnd(st.children) + " fill the house with laughter" : "") + "." : "";
   var fun = (st.rodeoVisits ? " Every Fourth of July you ride in the rodeo." : "") + (st.gatherings ? " Every summer, Annie and Joseph welcome you back to their gathering." : "");
-  return screen(APP_NAME + ": the end of the trail", (st.lifeNote ? st.lifeNote + " " : "") + where + " build a good life with your own hands." + family + fun + " Every year at roundup, you visit the Double S. Little Sam is grown and riding herd, Rose is learning her letters, and Sally and Samuel are still teaching the Western ways. Thank you for playing Western Ways With Sona.",
-    [choice("Back to my life", function () { return life(st, ""); }), choice("Hear my journal", function () { var s2 = ending(st); s2.text = journal(st) + "\n\n" + s2.text; return s2; })], { done: true, sounds: [[0, "fiddle"]] });
+  return screen(APP_NAME + ": the story of your life so far", (st.lifeNote ? st.lifeNote + " " : "") + where + " are building a good life with your own hands." + family + fun + (st.year ? " " + statusLine(st) : "") + " Every year at roundup, you visit the Double S, where Sally and Samuel are still teaching the Western ways. Your story isn't over. There's always another season ahead.",
+    [choice("Back to my life: the story goes on", function () { return life(st, ""); }), choice("Hear my journal", function () { var s2 = ending(st); s2.text = journal(st) + "\n\n" + s2.text; return s2; })], { sounds: [[0, "fiddle"]] });
 }
 var HELP_TEXT = [
   APP_NAME + ", version " + VERSION + ". A role-playing story of the Old West for blind and sighted players. Copyright 2026 Carol and Josh (jhdrummer3). Free software under the GNU Affero General Public License, version 3 or later. The whole story was written for this game.",
@@ -381,6 +487,7 @@ var HELP_TEXT = [
   "Graduation: when every area is learned, you graduate. Then choose to own a ranch, naming it and choosing where, or take up a trade of the 1880s: piano tuner, broom maker, chair caner and basket weaver, music teacher and fiddler, teacher at a school for the blind, chuck wagon cook, horse trainer, harness and saddle maker, general store keeper, or newspaper writer.",
   "Your life after graduation: go courting, choosing whether to court a man or a woman and then one of three people, and win their heart with three-choice decisions, from the church social to the proposal under the cottonwood tree. After the wedding, choose to raise one, two or three children, type each child's name, and raise them with what Sally and Samuel taught you. Finish the story whenever you like; the ending tells of your life, your family and your adventures.",
   "Outings: once you have learned Finding Your Way, and again after you graduate, go to the Fourth of July rodeo in Bozeman and enter bronc riding, team roping with a sighted partner calling the calf, or the horse race with a friend calling the turns. Your answers decide how you place and your prize money. Or accept Annie and Joseph's invitation to their Crow family's summer gathering, and learn to be a respectful guest: greet your hosts, honor the drum, ask before touching regalia, accept food with thanks, and join a dance when everyone is invited.",
+  "The endless story: after graduation the story never ends. Live the next season brings something new every spring, summer, fall and winter, each with three choices that change your money, your family's happiness and, on a ranch, your herd. The years roll on, you grow older, your children grow up and start at Miss Hart's school, and history happens around you, like the Hard Winter of 1886 and Montana becoming a state in 1889. Hear the story of my life so far whenever you like, then keep going.",
   "Saving: sign in with a profile, which can have a password. Your story saves itself after every choice. Each profile has its own character. Guests can play, but nothing is saved.",
   "Keys: number keys choose. R or F5 hears it again. F1 help, F2 voice on or off, F3 sound effects on or off, Escape goes back. Control plus 1 to 5 open the tabs.",
   "A note on history: the white cane came later, in the 1930s, so the folks at the Double S use walking sticks. In the 1880s, blind people in America read raised letters and raised-dot writing by touch."
