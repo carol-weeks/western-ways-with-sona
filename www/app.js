@@ -11,8 +11,8 @@ function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v &
 const P = load();
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(P)); return true; } catch (e) { say("Could not save. The storage for this app may be full.", true); return false; } }
 const READER = !!(native && native.isScreenReaderOn && native.isScreenReaderOn());
-const DEFAULTS = { speech: true, rate: 1, sounds: true, effectsVolume: 80, big: false, contrast: false };
-function fillSettings(s) { s = s || {}; for (const k in DEFAULTS) if (!(k in s)) s[k] = DEFAULTS[k]; for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete s[k]; return s; }
+const DEFAULTS = { speech: true, rate: 1, masterVolume: 100, music: true, musicVolume: 30, musicTune: "music1", sounds: true, effectsVolume: 80, big: false, contrast: false };
+function fillSettings(s) { s = s || {}; for (const k in DEFAULTS) if (!(k in s)) s[k] = DEFAULTS[k]; for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete s[k]; if (SK.MUSIC_NAMES.indexOf(s.musicTune) < 0) s.musicTune = DEFAULTS.musicTune; return s; }
 let user = null, signedIn = false, S = fillSettings({}), guestGame = null;
 const rng = makeRng((Date.now() ^ 0x5eed) >>> 0);
 function storyOf() { const u = user ? P.users[user] : null; if (!u) return guestGame; u.game = fixState(u.game); return u.game; }
@@ -48,8 +48,45 @@ function audio() {
 function playSound(name, vol) {
   if (!S.sounds || !audio()) return;
   if (!buffers[name]) { const b = SK.makeSound(name), buf = ac.createBuffer(2, b.l.length, SK.SOUND_RATE); buf.copyToChannel(b.l, 0); buf.copyToChannel(b.r, 1); buffers[name] = buf; }
-  const src = ac.createBufferSource(); src.buffer = buffers[name]; const g = ac.createGain(); g.gain.value = (vol === undefined ? 1 : vol) * S.effectsVolume / 100; src.connect(g).connect(ac.destination); src.start();
+  const src = ac.createBufferSource(); src.buffer = buffers[name]; const g = ac.createGain(); g.gain.value = (vol === undefined ? 1 : vol) * S.effectsVolume / 100 * S.masterVolume / 100; src.connect(g).connect(ac.destination); src.start();
 }
+// ---- Music: three tunes made by the app. They are made in the background, so the screen never freezes.
+let musicSrc = null, musicGain = null, musicName = "", wantMusic = false, maker = null;
+const musicWaiting = {};
+function musicMaker() {
+  if (maker !== null) return maker;
+  try {
+    const code = "var SK = (" + SonaSoundKit.toString() + ")(); onmessage = function (e) { var b = SK.makeMusic(e.data); postMessage({ name: e.data, l: b.l, r: b.r }, [b.l.buffer, b.r.buffer]); };";
+    maker = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+    maker.onmessage = e => gotMusic(e.data.name, e.data.l, e.data.r);
+    maker.onerror = () => { maker = false; };
+  } catch (e) { maker = false; }
+  return maker;
+}
+function gotMusic(name, l, r) {
+  if (!audio()) return;
+  const buf = ac.createBuffer(2, l.length, SK.SOUND_RATE); buf.copyToChannel(l, 0); buf.copyToChannel(r, 1);
+  buffers[name] = buf; delete musicWaiting[name]; updateMusic();
+}
+function musicVolume() { return Math.max(0, Math.min(1, S.musicVolume / 100 * S.masterVolume / 100)); }
+function updateMusic() {
+  const name = S.musicTune;
+  if (!wantMusic || !S.music || !audio()) { stopMusic(); return; }
+  if (musicSrc && musicName === name) { musicGain.gain.value = musicVolume(); return; }
+  stopMusic();
+  if (!buffers[name]) {
+    if (musicWaiting[name]) return;
+    musicWaiting[name] = true;
+    const w = musicMaker();
+    if (w) w.postMessage(name);
+    else setTimeout(() => { const b = SK.makeMusic(name); gotMusic(name, b.l, b.r); }, 1500);
+    return;
+  }
+  musicGain = ac.createGain(); musicGain.gain.value = musicVolume();
+  musicSrc = ac.createBufferSource(); musicSrc.buffer = buffers[name]; musicSrc.loop = true;
+  musicSrc.connect(musicGain).connect(ac.destination); musicSrc.start(); musicName = name;
+}
+function stopMusic() { if (musicSrc) { try { musicSrc.stop(); } catch (e) { /* stopped */ } musicSrc.disconnect(); } musicSrc = null; musicName = ""; }
 function applyLooks() { document.body.classList.toggle("contrast", !!S.contrast); document.body.classList.toggle("big", !!S.big); }
 
 // ---- Building pages -----------------------------------------------------------------------
@@ -89,7 +126,7 @@ function openTab(id) { if (!signedIn) return; ({ story: () => storyPage(), journ
 
 // ---- Sign in ------------------------------------------------------------------------------------
 function signInPage(first) {
-  user = null; signedIn = false;
+  user = null; signedIn = false; wantMusic = false; stopMusic();
   const names = Object.keys(P.users).sort((a, b) => (b === P.last) - (a === P.last) || a.localeCompare(b));
   const people = names.map(n => btn(n, () => signIn(n), (P.users[n].salt ? "Has a password. " : "") + (P.users[n].game && P.users[n].game.name ? "Character: " + P.users[n].game.name : "No character yet"), "Sign in as " + n));
   const fresh = btn("New profile", () => newProfilePage(), "Make a profile so your story is saved");
@@ -125,7 +162,7 @@ function useProfile(n, fresh) {
   user = n; signedIn = true;
   if (n) { const u = P.users[n]; u.settings = fillSettings(u.settings); u.game = fixState(u.game); S = u.settings; P.last = n; persist(); }
   else { S = fillSettings({}); guestGame = null; }
-  applyLooks(); playSound("hello");
+  applyLooks(); playSound("hello"); wantMusic = true; updateMusic();
   storyPage(n ? (fresh ? "Welcome, " + n + "!" : "Welcome back, " + n + "!") : "Hi, guest! Your story will not be saved. Choose Sign In to make a profile.");
 }
 
@@ -139,8 +176,8 @@ function storyPage(greet) {
   }
   const cont = btn("Continue " + g.name + "'s story", () => play(g), rankOf(g.points) + ", " + learnedCount(g) + " of " + TOTAL_LESSONS + " activities learned");
   const fresh = btn("Start a new character", () => confirmNew());
-  page("story", "Western Ways With Sona", [p_(g.name + ", age " + g.age + ". Rank: " + rankOf(g.points) + ". " + learnedCount(g) + " of " + TOTAL_LESSONS + " activities learned" + (g.future ? ", graduated." : ".")), cont, fresh, btn("Hear the journal", () => journalPage())], cont, null, "story");
-  keyFn = e => { if (e.key === "1") { cont.click(); return true; } if (e.key === "2") { fresh.click(); return true; } return false; };
+  page("story", "Western Ways With Sona", [p_(g.name + ", age " + g.age + ". Rank: " + rankOf(g.points) + ". " + learnedCount(g) + " of " + TOTAL_LESSONS + " activities learned" + (g.future ? ", graduated." : ".")), cont, fresh, btn("Hear the journal", () => journalPage()), btn("Settings", () => settingsPage(), "Key S. Volume, music, voice and looks")], cont, null, "story");
+  keyFn = e => { if (e.key === "1") { cont.click(); return true; } if (e.key === "2") { fresh.click(); return true; } if (e.key === "s" || e.key === "S") { settingsPage(); return true; } return false; };
   say((greet ? greet + " " : "") + "Story. Press 1 to continue " + g.name + "'s story, or 2 to start a new character.", true);
 }
 function beginNew(greet) {
@@ -173,12 +210,14 @@ function showScreen(scr, greet) {
   const bs = scr.choices.map((c, i) => btn((i < 9 ? (i + 1) + ". " : (i === 9 ? "0. " : "")) + c.label, () => act(() => c.go())));
   kids.push(...bs);
   kids.push(btn("Hear it again", () => say(scr.text, true), "Key R"));
+  kids.push(btn("Settings", () => settingsPage(() => play(st)), "Key S. Volume, music, voice and looks"));
   kids.push(btn(user ? "Save and leave" : "Leave the story", () => { hush(); setStory(st); storyPage(user ? "Your story is saved." : ""); }, user ? "Your story saves after every choice" : "Guests' stories are not saved"));
   page("game", scr.title, kids, focus || bs[0], () => storyPage(), "story");
   keyFn = e => {
     const n = e.key === "0" ? 10 : parseInt(e.key, 10);
     if (n >= 1 && n <= Math.min(10, scr.choices.length)) { play_("click"); act(() => scr.choices[n - 1].go()); return true; }
     if (e.key === "r" || e.key === "R") { say(scr.text, true); return true; }
+    if (e.key === "s" || e.key === "S") { settingsPage(() => play(st)); return true; }
     return false;
   };
   if (scr.sound) play_(scr.sound);
@@ -222,13 +261,29 @@ function passwordPage() {
   page("password2", "Change my password", (u.salt ? [el("label", { for: "op", text: "Old password" }), old] : []).concat([el("label", { for: "np", text: "New password (empty for none)" }), pw, el("label", { for: "np2", text: "Type the new password again" }), pw2, ok, btn("Back", () => accountPage())]), u.salt ? old : pw, () => accountPage(), "account");
   say("Change your password.", true);
 }
-function settingsPage() {
-  const check = (key, label, after) => { const c = el("input", { type: "checkbox", id: "s_" + key }); c.checked = !!S[key]; c.addEventListener("change", () => { S[key] = c.checked; persist(); if (after) after(); playSound("click"); }); return el("label", {}, [c, document.createTextNode(" " + label)]); };
-  const range = (key, label, lo, hi, step) => { const r = el("input", { type: "range", id: "s_" + key, min: lo, max: hi, step: step }); r.value = S[key]; r.addEventListener("change", () => { S[key] = parseFloat(r.value); persist(); }); return el("label", {}, [document.createTextNode(label + " "), r]); };
-  const first = check("speech", "Story voice (reads every screen)");
-  page("settings", "Settings", [first, range("rate", "Voice speed", 0.5, 2.5, 0.1), check("sounds", "Sound effects"), range("effectsVolume", "Effects volume", 0, 100, 5),
-    check("big", "Large text", applyLooks), check("contrast", "High contrast", applyLooks), p_(user ? "Settings are saved for " + user + "." : "You are a guest: settings are not saved."), btn("Help", () => helpPage(() => settingsPage()))], first.querySelector("input"), () => storyPage(), "settings");
-  say("Settings. Voice, sounds and looks.", true);
+function settingsPage(back, focusKey) {
+  back = back || (() => storyPage());
+  const focusOn = {};
+  const check = (key, label, after) => { const c = el("input", { type: "checkbox", id: "s_" + key }); c.checked = !!S[key]; c.addEventListener("change", () => { S[key] = c.checked; persist(); if (after) after(); playSound("click"); }); focusOn[key] = c; return el("label", {}, [c, document.createTextNode(" " + label)]); };
+  const range = (key, label, lo, hi, step, after) => { const r = el("input", { type: "range", id: "s_" + key, min: lo, max: hi, step: step }); r.value = S[key];
+    const set = () => { S[key] = parseFloat(r.value); if (after) after(); }; r.addEventListener("input", set); r.addEventListener("change", () => { set(); persist(); }); focusOn[key] = r; return el("label", {}, [document.createTextNode(label + " "), r]); };
+  const tune = el("select", { id: "s_musicTune" });
+  SK.MUSIC.forEach(([id, title]) => { const o = el("option", { value: id, text: title }); if (S.musicTune === id) o.selected = true; tune.appendChild(o); });
+  tune.addEventListener("change", () => { S.musicTune = tune.value; if (!S.music) { S.music = true; focusOn.music.checked = true; } persist(); updateMusic(); });
+  const restore = btn("Restore default settings", () => {
+    for (const k of Object.keys(S)) delete S[k];
+    fillSettings(S); persist(); applyLooks(); updateMusic(); settingsPage(back, "restore");
+    say("Settings are back to the defaults.", true);
+  }, "Voice, volume, music, sound effects and looks go back to how they started");
+  focusOn.restore = restore;
+  page("settings", "Settings", [p_("Settings change right away and are kept for next time."),
+    check("speech", "Story voice (reads every screen)"), range("rate", "Voice speed", 0.5, 2.5, 0.1),
+    range("masterVolume", "Overall volume", 0, 100, 5, updateMusic),
+    check("music", "Music", updateMusic), range("musicVolume", "Music volume", 0, 100, 5, updateMusic), el("label", { for: "s_musicTune", text: "Music tune " }), tune,
+    check("sounds", "Sound effects"), range("effectsVolume", "Effects volume", 0, 100, 5),
+    check("big", "Large text", applyLooks), check("contrast", "High contrast", applyLooks), restore,
+    p_(user ? "Settings are saved for " + user + "." : "You are a guest: settings are not saved."), btn("Help", () => helpPage(() => settingsPage(back))), btn("Back", back)], focusOn[focusKey] || focusOn.speech, back, "settings");
+  if (!focusKey) say("Settings. Voice, volume, music, sound effects and looks.", true);
 }
 function helpPage(back) {
   const body = reading(HELP_TEXT + "\n\nSound effects:\n" + Object.keys(SK.SOUND_GUIDE).map(k => SK.SOUND_GUIDE[k]).join(".\n") + ".", "Help");
@@ -241,11 +296,14 @@ document.addEventListener("keydown", e => {
   if (e.key === "F1") { e.preventDefault(); if (pageId !== "help") helpPage(signedIn ? () => storyPage() : () => signInPage()); return; }
   if (e.key === "F2") { e.preventDefault(); S.speech = !S.speech; persist(); if (!S.speech) hush(); else say("Voice on.", true); return; }
   if (e.key === "F3") { e.preventDefault(); S.sounds = !S.sounds; persist(); say(S.sounds ? "Sound effects on." : "Sound effects off.", true); return; }
+  if (e.key === "F4") { e.preventDefault(); S.music = !S.music; persist(); updateMusic(); say(S.music ? "Music on." : "Music off.", true); return; }
   if (e.key === "F5" && lastText) { e.preventDefault(); say(lastText, true); return; }
   const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (keyFn && !typing && !e.ctrlKey && !e.altKey && !e.metaKey && keyFn(e)) { e.preventDefault(); return; }
   if (native && e.ctrlKey && /^[1-5]$/.test(e.key) && signedIn) { e.preventDefault(); openTab(TABS[parseInt(e.key, 10) - 1][0]); }
 });
 window.appBack = () => { if (backFn) { backFn(); return true; } return false; };
-window.appPause = () => { hush(); };
+window.appPause = () => { hush(); if (ac && ac.state === "running") ac.suspend(); };
+window.appResume = () => { if (ac && ac.state === "suspended") ac.resume(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) window.appPause(); else window.appResume(); });
 signInPage(true);

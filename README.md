@@ -43,12 +43,13 @@ After graduation, the story never ends. "Live the next season" is always the fir
 
 The years roll on: your character grows older, your children grow up, and your oldest starts at Miss Hart's school at six. History happens around you: the Hard Winter of 1886 and 1887 is far gentler on those who put up plenty of hay that summer, and in the fall of 1889 word comes that Montana has become the 41st state. "Hear the story of my life so far" tells your story whenever you like, and then the seasons go on, for as long as you want to play.
 
-## Your life: marriage and children
+## Your life: marriage, children, or a family of your own
 
 After you choose your future, the Your Life page opens:
 
 - Go courting: choose whether to court a man or a woman, then one of three people, like Will Harper the blacksmith, Martha Quinn the basket weaver, who is blind too, or Jonah Reyes the vaquero. Win their heart with three-choice decisions: the church social, a picnic by the creek, supper with their family, an honest talk about your blindness, and the proposal under the cottonwood tree. The wedding is at the Double S, with Little Sam carrying the rings. Characters are always 19 or older for courting; if yours is younger, a few years pass first.
 - Start a family: choose one, two or three children, type each child's name, and raise them with what Sally and Samuel taught you, from a brass bell on their little boots to their first ride.
+- Or have a baby on your own, as a single mother (for a woman, or if you'd rather not say): tell Sally and Samuel, get ready with Mrs. Pruitt the midwife, face the gossip in town with your head high, build a cradle, and plan how to work with the baby in a sling. Then name your baby and raise your child yourself. You can still go courting later if you like.
 - "Hear the story of my life so far" tells of your work, your family and your adventures, and then the story goes on.
 
 ## Rodeos and pow wows
@@ -67,14 +68,19 @@ Sign in with a profile, which can have a password. Your story saves itself after
 ## Keys
 
 - Number keys choose: 1 to 9, and 0 for the tenth choice. R or F5 hears it again.
-- F1 help. F2 voice on or off. F3 sound effects on or off. Escape goes back.
+- S, or the Settings button on every story page, opens Settings; Back returns to the same page.
+- F1 help. F2 voice on or off. F3 sound effects on or off. F4 music on or off. Escape goes back.
 - Control+1 to 5 open the tabs: Story, Journal, Sign In, Settings, About.
 
 Every control has a name for screen readers (Orca and Linda on Linux, TalkBack on Android, NVDA and Narrator on Windows).
 
+## Settings
+
+Story voice and voice speed, overall volume, music on or off, music volume, the music tune, sound effects on or off, effects volume, large text and high contrast, and Restore default settings. On Linux, Read buttons aloud too. Settings are saved for each profile.
+
 ## Sounds
 
-Every sound is made by the app itself at 48,000 Hz in stereo; on Linux they are saved as 24-bit WAV files: a fiddle tune of our own, a steam train whistle, a horse, cattle, prairie wind, the cookstove fire, a hammer, meadowlarks, children laughing, a big drum, Miss Hart's school bell, a ranch bell, cheers and chimes.
+Every sound is made by the app itself at 48,000 Hz in stereo; on Linux they are saved as 24-bit WAV files: a fiddle tune of our own, a steam train whistle, a horse, cattle, prairie wind, the cookstove fire, a hammer, meadowlarks, children laughing, a big drum, Miss Hart's school bell, a ranch bell, cheers and chimes. Background music, also written for this game, in three tunes: The Double S Waltz, Campfire Guitar and Prairie Morning. Each loops without a gap.
 
 ## A note on history
 
@@ -89,7 +95,7 @@ The white cane came later, in the 1930s, so the folks at the Double S use walkin
 
 ## Tests
 
-- `node tests/test_ranch.js`: checks all 80 training activities, every happening of the endless story, and every courting, family, rodeo and gathering activity (three different answers each), then a robot plays 60 characters through training and on through the seasons to 1895, choosing every future, all six people to court, one to three children, rodeos and gatherings, and checks every screen, the points, the badges, and saving and loading at every kind of page. Nix runs it during the build.
+- `node tests/test_ranch.js`: checks all 80 training activities, every happening of the endless story, and every courting, family, rodeo and gathering activity (three different answers each), then a robot plays 60 characters through training and on through the seasons to 1895, choosing every future, all six people to court, one to three children, single mothers, rodeos and gatherings, and checks every screen, the points, the badges, and saving and loading at every kind of page. Nix runs it during the build.
 - `electron tests/web_smoke.js`: plays the whole story in the web app with the keyboard on a hidden display, including closing and continuing.
 - `WESTERN_WAYS_SELFTEST=1 WESTERN_WAYS_SILENT=1 western-ways-with-sona`: the Linux app plays the whole story with the number keys on a hidden display.
 

@@ -96,10 +96,22 @@ app.whenReady().then(async () => {
         ok(g.rodeoVisits >= 1 && g.gatherings >= 1, "went to the rodeo and the gathering");
         ok(g.gender === "woman" && /a young woman/.test(journal(g)), "gender saved and in the journal");
 
+        // Settings from a story page: volume, music and tune, restore, and back to the same page.
+        await tick(4000);
+        ok(musicSrc && musicName === "music1" && musicSrc.loop && Math.abs(musicGain.gain.value - 0.3) < 0.01, "the music plays and loops, at 30 percent");
+        const title = shown.title; key("s"); ok(pageId === "settings", "S opens Settings");
+        const mv = document.getElementById("s_musicVolume"); mv.value = "60"; mv.dispatchEvent(new Event("change"));
+        const ov = document.getElementById("s_masterVolume"); ov.value = "50"; ov.dispatchEvent(new Event("change"));
+        ok(Math.abs(musicGain.gain.value - 0.3) < 0.01 && saved().users.Sam.settings.musicVolume === 60, "music volume and overall volume work together, and are saved");
+        const tn = document.getElementById("s_musicTune"); tn.value = "music2"; tn.dispatchEvent(new Event("change")); await tick(6000);
+        ok(musicName === "music2" && saved().users.Sam.settings.musicTune === "music2", "a different tune: " + musicName);
+        key("F4"); ok(!S.music && !musicSrc, "F4 turns the music off"); key("F4"); ok(S.music, "F4 turns it back on");
+        go("Restore default settings"); ok(S.musicVolume === 30 && S.masterVolume === 100 && S.musicTune === "music1" && pageId === "settings", "restore default settings");
+        go("Back"); ok(pageId === "game" && shown.title === title, "Back returns to the same story page");
         go("Journal"); ok(/Rank: /.test(document.querySelector(".reading").textContent), "journal page");
         go("About"); ok(document.querySelector(".reading").textContent.indexOf("Double S") > 0, "help page");
         key("Escape"); ok(document.title.startsWith("Western Ways"), "Escape goes back");
-        return "OK: profile, password, name box, gender, age 16 to 26 by keys, three choices in every activity with retries, save, close and continue, graduation and the endless seasons to " + g.year + " as " + g.future + ", " + rankOf(g.points) + ", married to " + g.spouseName + " with " + g.children.join(" and ") + ", rodeo and gathering, journal and help; " + said.length + " messages spoken after the reload";
+        return "OK: profile, password, name box, gender, age 16 to 26 by keys, three choices in every activity with retries, save, close and continue, graduation and the endless seasons to " + g.year + " as " + g.future + ", " + rankOf(g.points) + ", married to " + g.spouseName + " with " + g.children.join(" and ") + ", rodeo and gathering, journal and help, settings, music, tunes and restore; " + said.length + " messages spoken after the reload";
       })()`);
     }
   } catch (e) { out = "FAILED: " + e.message; }
