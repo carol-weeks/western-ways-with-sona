@@ -20,7 +20,7 @@ stdenv.mkDerivation {
     runHook preInstall
     d=$out/share/western-ways-with-sona
     mkdir -p $d/www $d/linux $out/bin
-    cp www/sounds.js www/story.js www/ranch.js $d/www/
+    cp www/sounds.js www/story.js www/seasons.js www/ranch.js $d/www/
     cp linux/main.js linux/makesounds.js linux/speak_helper.py linux/app_voices.py $d/linux/
     cat > $out/bin/western-ways-with-sona <<SH
     #!${stdenv.shell}

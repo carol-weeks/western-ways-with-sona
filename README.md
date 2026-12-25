@@ -13,20 +13,22 @@ You are one of their first students. Make your character: type a name, choose a 
 
 ## Training
 
-There are eight training areas, with 64 activities in all:
+There are ten training areas, with 80 activities in all:
 
 - Finding Your Way, with Samuel: guide ropes, walking sticks, sound landmarks, counting steps.
 - Cooking, with Sally: the cookstove, measuring by feel, frying, pouring, sourdough.
 - Raising Children, with Sally and Samuel: bells on little boots, fevers, diapers, teaching letters by touch, bedtime.
 - Caring for Animals, with Samuel: horses, hooves, milking, counting cattle, hens, winter water, the ranch dog.
+- Horse Training, with Toby Wells, the horse trainer: start a young colt named Pepper by feel, from the first sniff of your hand to his first saddle, with patience.
 - Fixing Things, with Samuel: hammering safely, tools by touch, fence posts, barbed wire, wagon wheels, leather.
 - Planting, with Sally: string lines, seeds by touch, notched row stakes, watering, the root cellar.
+- Schooling, with Miss Eliza Hart, the school marm, who learned to read and write by touch to teach the Double S students: raised letters, slate and stylus, peg-board sums, raised maps, spelling and poems.
 - Running the Ranch, with Sally and Samuel: coins and bills by touch, raised-dot ledgers, cattle prices, the railroad, brands, the Hard Winter of 1886 and 1887.
 - Keeping House, with Sally: needles, wash day, lamps for guests, the well, sorting by touch, banking the fire.
 
 Finding Your Way comes first; after that, choose any order. Every activity is multiple choice with three choices. A wrong answer is kindly explained, and the activity comes around again, so you always learn everything. You can take a break any time and pick up where you left off, and practice any area again after you've learned it.
 
-Know-How points: 10 for an activity answered right the first time, 5 after a retry. Your rank grows from Greenhorn to Ranch Hand, Top Hand, Trail Boss and Master Rancher. Each area earns a badge, and there are five more badges, like Sharp as a Tack for a perfect area.
+Know-How points: 10 for an activity answered right the first time, 5 after a retry, up to 800. Your rank grows from Greenhorn to Ranch Hand, Top Hand, Trail Boss and Master Rancher. Each area earns a badge, and there are five more badges, like Sharp as a Tack for a perfect area.
 
 ## Graduation and your future
 
@@ -35,13 +37,19 @@ When every area is learned, you graduate at a barn dance. Then choose your futur
 - Own a ranch of your own: choose where (the Gallatin Valley, the Powder River country of Wyoming, or the Colorado foothills) and type its name.
 - Or take up a trade of the 1880s: piano tuner, broom maker, chair caner and basket weaver, music teacher and fiddler, teacher at a school for the blind, chuck wagon cook, horse trainer, harness and saddle maker, general store keeper, or newspaper writer.
 
+## The endless story
+
+After graduation, the story never ends. "Live the next season" is always the first choice on the Your Life page. Every spring, summer, fall and winter brings a new happening, each with three choices: calving and late snows, a peddler, Toby Wells bringing a colt to train, haying, a Wild West show, barn dances, harvest, Christmas, blizzards, a traveler stuck in the snow, and many more. Your choices change your money, your family's happiness and, on a ranch, your herd. Tradespeople earn wages every season, and ranch herds grow with new calves each spring.
+
+The years roll on: your character grows older, your children grow up, and your oldest starts at Miss Hart's school at six. History happens around you: the Hard Winter of 1886 and 1887 is far gentler on those who put up plenty of hay that summer, and in the fall of 1889 word comes that Montana has become the 41st state. "Hear the story of my life so far" tells your story whenever you like, and then the seasons go on, for as long as you want to play.
+
 ## Your life: marriage and children
 
 After you choose your future, the Your Life page opens:
 
 - Go courting: choose whether to court a man or a woman, then one of three people, like Will Harper the blacksmith, Martha Quinn the basket weaver, who is blind too, or Jonah Reyes the vaquero. Win their heart with three-choice decisions: the church social, a picnic by the creek, supper with their family, an honest talk about your blindness, and the proposal under the cottonwood tree. The wedding is at the Double S, with Little Sam carrying the rings. Characters are always 19 or older for courting; if yours is younger, a few years pass first.
 - Start a family: choose one, two or three children, type each child's name, and raise them with what Sally and Samuel taught you, from a brass bell on their little boots to their first ride.
-- Finish the story whenever you like. The ending tells of your work, your family and your adventures. Afterward you can go back to your life, or visit the Double S to practice.
+- "Hear the story of my life so far" tells of your work, your family and your adventures, and then the story goes on.
 
 ## Rodeos and pow wows
 
@@ -66,7 +74,7 @@ Every control has a name for screen readers (Orca and Linda on Linux, TalkBack o
 
 ## Sounds
 
-Every sound is made by the app itself at 48,000 Hz in stereo; on Linux they are saved as 24-bit WAV files: a fiddle tune of our own, a steam train whistle, a horse, cattle, prairie wind, the cookstove fire, a hammer, meadowlarks, children laughing, a big drum, a ranch bell, cheers and chimes.
+Every sound is made by the app itself at 48,000 Hz in stereo; on Linux they are saved as 24-bit WAV files: a fiddle tune of our own, a steam train whistle, a horse, cattle, prairie wind, the cookstove fire, a hammer, meadowlarks, children laughing, a big drum, Miss Hart's school bell, a ranch bell, cheers and chimes.
 
 ## A note on history
 
@@ -81,7 +89,7 @@ The white cane came later, in the 1930s, so the folks at the Double S use walkin
 
 ## Tests
 
-- `node tests/test_ranch.js`: checks all 64 training activities and every courting, family, rodeo and gathering activity (three different answers each), then a robot plays the whole story 60 times, choosing every future, all six people to court, one to three children, rodeos and gatherings, and checks every screen, the points, the badges, and saving and loading at every kind of page. Nix runs it during the build.
+- `node tests/test_ranch.js`: checks all 80 training activities, every happening of the endless story, and every courting, family, rodeo and gathering activity (three different answers each), then a robot plays 60 characters through training and on through the seasons to 1895, choosing every future, all six people to court, one to three children, rodeos and gatherings, and checks every screen, the points, the badges, and saving and loading at every kind of page. Nix runs it during the build.
 - `electron tests/web_smoke.js`: plays the whole story in the web app with the keyboard on a hidden display, including closing and continuing.
 - `WESTERN_WAYS_SELFTEST=1 WESTERN_WAYS_SILENT=1 western-ways-with-sona`: the Linux app plays the whole story with the number keys on a hidden display.
 

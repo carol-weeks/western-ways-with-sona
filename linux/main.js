@@ -15,7 +15,7 @@ const HERE = GLib.path_get_dirname(System.programPath || System.programInvocatio
 const WWW = GLib.getenv("WESTERN_WAYS_WWW") || GLib.build_filenamev([HERE, "..", "www"]);
 const SILENT = !!GLib.getenv("WESTERN_WAYS_SILENT");   // tests: no speech, no sound
 function readText(path) { const [, bytes] = GLib.file_get_contents(path); return new TextDecoder().decode(bytes); }
-const FILES = ["sounds.js", "story.js", "ranch.js"];
+const FILES = ["sounds.js", "story.js", "seasons.js", "ranch.js"];
 const NS = (0, eval)(FILES.map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
   "\n;({ VERSION, APP_NAME, SK, HELP_TEXT, AREAS, EVENTS, TOTAL_LESSONS, makeRng, newState, fixState, view, journal, rankOf, learnedCount, fill })");
 const NAME = NS.APP_NAME;
@@ -344,7 +344,8 @@ function selfTest(w) {
   check(w.keyFn("5"), "age by number key"); check(w.st.age === 20, "age 20 chosen");
   check(w.keyFn("1"), "home by number key");
   let guard = 0, screens = 0, wrongs = 0, resumed = false, edited = false;
-  while (!w.shown.done && guard++ < 2000) {
+  const settled = () => w.st.future && w.st.married && w.st.children.length === w.st.kidsWanted && w.st.areas.family && w.st.areas.family.done && w.st.rodeoVisits && w.st.gatherings && w.st.year >= 1890;
+  while (!settled() && guard++ < 3000) {
     screens++;
     const st = w.st, sc = w.shown;
     check(w.pageId === "game", "a story page is open");
@@ -354,8 +355,11 @@ function selfTest(w) {
     if (st.page === "kidscount") { check(w.keyFn("3"), "three children"); continue; }
     if (st.page === "life") {
       const want = sc.choices.findIndex(x => /^Go courting|^Start a family|^Name your next child|^Keep raising|^Go to the Fourth of July rodeo|^Accept Annie and Joseph/.test(x.label));
-      check(w.keyFn(String((want >= 0 ? want : sc.choices.findIndex(x => x.label === "Finish the story")) + 1)), "life page key"); continue;
+      check(/^Live the next season/.test(sc.choices[0].label), "live the next season is key 1");
+      check(w.keyFn(String((want >= 0 ? want : 0) + 1)), "life page key"); continue;
     }
+    if (st.page === "season") { check(sc.choices.length === 5, "three choices in every happening"); check(w.keyFn(String(1 + (guard % 3))), "happening by number key"); continue; }
+    if (st.page === "seasonresult") { check(w.keyFn("1"), "next season"); continue; }
     if (st.page === "lesson") {
       const a = NS.AREAS.concat(NS.EVENTS).find(x => x.id === st.area), L = a.lessons[st.queue[0]];
       const right = sc.choices.findIndex(x => x.label === NS.fill(L[1], st));
@@ -385,16 +389,17 @@ function selfTest(w) {
       continue;
     }
     if (st.page === "future") { check(w.keyFn("1"), "own a ranch"); continue; }
-    const learn = sc.choices.findIndex(x => !/^Practice |^Hear my journal|rodeo|gathering|^Back to my life/.test(x.label));
+    const learn = sc.choices.findIndex(x => !/^Practice |^Hear my journal|^Change my character|rodeo|gathering|^Back to my life/.test(x.label));
     check(w.keyFn(String((learn >= 0 ? learn : 0) + 1)), "number key on " + sc.title);
   }
-  check(w.shown.done, "the story reached the end");
+  check(settled(), "the story went on to " + w.st.year);
+  check(w.st.specials.indexOf("hardwinter") >= 0 && w.st.specials.indexOf("statehood") >= 0, "the Hard Winter and statehood");
   check(NS.learnedCount(w.st) === NS.TOTAL_LESSONS && w.st.future === "ranch" && w.st.ranchName === "Rocking R", "everything learned, and a ranch of your own");
   check(w.st.married && w.st.spouseName === "Jonah Reyes" && w.st.children.length === 3, "married to Jonah with three children");
   check(w.st.rodeoVisits >= 1 && w.st.gatherings >= 1 && w.st.badges.indexOf("parentsmany") >= 0, "rodeo, gathering and the Full House badge");
-  check(JSON.parse(readText(PROFILES)).users.Sam.game.finished, "the finished story is saved to disk");
+  check(JSON.parse(readText(PROFILES)).users.Sam.game.year >= 1890, "the story so far is saved to disk");
   w.journalPage(); w.accountPage(); w.settingsPage(); w.helpPage(() => {}); w.signInPage(); w.newProfilePage();
-  print("SELFTEST OK the whole story with number keys, the name box, gender and age changed on the way, married to " + w.st.spouseName + " with " + w.st.children.join(", ") + ", rodeo and gathering, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
+  print("SELFTEST OK the endless story to " + w.st.year + " with number keys, the name box, gender and age changed on the way, married to " + w.st.spouseName + " with " + w.st.children.join(", ") + ", rodeo and gathering, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
   w.quit();
 }
 const app = new Gtk.Application({ application_id: APP_ID, flags: Gio.ApplicationFlags.FLAGS_NONE });
