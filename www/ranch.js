@@ -29,7 +29,7 @@ var MAX_POINTS = TOTAL_LESSONS * 10;
 
 // ---- the state ------------------------------------------------------------------------------------
 function newState(seed) {
-  return { v: VERSION, seed: seed >>> 0, page: "name", name: "", age: 0, home: "", openingStep: 0, area: null, queue: [], tries: {}, practice: false,
+  return { v: VERSION, seed: seed >>> 0, page: "name", name: "", gender: "", age: 0, home: "", editing: false, openingStep: 0, area: null, queue: [], tries: {}, practice: false,
     feedback: "", areas: {}, points: 0, badges: [], future: null, ranchPlace: "", ranchName: "", started: today(), finished: "",
     lifeNote: "", returnTo: "board", spouseName: "", spouseAbout: "", spouseKind: "", married: false, children: [], kidsWanted: 0,
     rodeoVisits: 0, rodeoBest: "", prize: 0, gatherings: 0 };
@@ -57,11 +57,13 @@ function badgeName(id) {
 }
 function giveBadge(st, id) { if (st.badges.indexOf(id) >= 0) return ""; st.badges.push(id); return " You earned the badge: " + badgeName(id) + "!"; }
 function spouseFirst(st) { return (st.spouseName || "").split(" ")[0]; }
-function fill(text, st) { return text.replace(/\{name\}/g, st.name).replace(/\{age\}/g, String(st.age)).replace(/\{spouse\}/g, spouseFirst(st)).replace(/\{child\}/g, st.children[0] || "your child"); }
+function personWord(st) { for (var i = 0; i < GENDERS.length; i++) if (GENDERS[i][0] === st.gender) return GENDERS[i][2]; return "young person"; }
+function genderText(st) { return st.gender === "man" ? "a young man" : st.gender === "woman" ? "a young woman" : "gender not given"; }
+function fill(text, st) { return text.replace(/\{person\}/g, personWord(st)).replace(/\{name\}/g, st.name).replace(/\{age\}/g, String(st.age)).replace(/\{spouse\}/g, spouseFirst(st)).replace(/\{child\}/g, st.children[0] || "your child"); }
 // The three answers of an activity, always in the same order for this player.
 function answerOrder(st, areaId, i) { return shuffle(makeRng(st.seed ^ ((ALL_UNITS.indexOf(areaById(areaId)) + 1) * 7919 + i * 104729)), [1, 2, 3]); }
 function journal(st) {
-  var lines = [st.name + ", age " + st.age + ", from " + st.home + ". Started " + st.started + (st.finished ? ", graduated " + st.finished : "") + ".",
+  var lines = [st.name + ", " + genderText(st) + ", age " + st.age + ", from " + st.home + ". Started " + st.started + (st.finished ? ", graduated " + st.finished : "") + ".",
     "Rank: " + rankOf(st.points) + ". Know-How points: " + st.points + " of " + MAX_POINTS + ". Activities learned: " + learnedCount(st) + " of " + TOTAL_LESSONS + "."];
   AREAS.forEach(function (a) {
     var s = st.areas[a.id];
@@ -80,19 +82,31 @@ function journal(st) {
 function view(st) {
   var T = APP_NAME;
   if (st.page === "name") {
-    return screen(T, "Welcome to Western Ways With Sona, a story of the Old West in the 1880s. First, make your character. What is your character's name?", [], {
+    return screen(T, st.editing ? "What is your character's new name? It is " + st.name + " now." : "Welcome to Western Ways With Sona, a story of the Old West in the 1880s. First, make your character. What is your character's name?", st.editing ? [choice("Keep the name " + st.name, function () { st.page = "edit"; return view(st); })] : [], {
       sound: "fiddle", input: { label: "Type your character's name, then press Enter", go: function (t) {
         var n = String(t).replace(/\s+/g, " ").trim().slice(0, 30);
         if (!n) return view(st);
-        st.name = n; st.page = "age"; return view(st);
+        st.name = n; st.page = st.editing ? "edit" : "gender"; return view(st);
       } } });
+  }
+  if (st.page === "gender") {
+    return screen(T, (st.editing ? "" : "Hello, " + st.name + ". ") + "Is your character a young man or a young woman?", GENDERS.map(function (g) {
+      return choice(g[1], function () { st.gender = g[0]; st.page = st.editing ? "edit" : "age"; return view(st); });
+    }).concat([choice(st.editing ? "Go back" : "Go back and change the name", function () { st.page = st.editing ? "edit" : "name"; return view(st); })]));
   }
   if (st.page === "age") {
     var ages = []; for (var a = 16; a <= 26; a++) ages.push(a);
-    return screen(T, "Hello, " + st.name + ". How old is your character? Choose any age from 16 to 26.", ages.map(function (n) { return choice(n + " years old", function () { st.age = n; st.page = "home"; return view(st); }); }));
+    return screen(T, st.name + ", " + personWord(st) + ". How old is your character? Choose any age from 16 to 26.", ages.map(function (n) { return choice(n + " years old", function () { st.age = n; st.page = st.editing ? "edit" : "home"; return view(st); }); }));
+  }
+  if (st.page === "edit") {
+    return screen(T + ": your character", "Your character: " + st.name + ", " + genderText(st) + ", " + st.age + " years old. What would you like to change?", [
+      choice("Change the name", function () { st.page = "name"; return view(st); }),
+      choice("Change the gender", function () { st.page = "gender"; return view(st); }),
+      choice("Change the age", function () { st.page = "age"; return view(st); }),
+      choice("Done: back to the ranch", function () { st.editing = false; return board(st, "Your character is " + st.name + ", " + genderText(st) + ", " + st.age + " years old. "); })]);
   }
   if (st.page === "home") {
-    return screen(T, st.name + ", " + st.age + " years old. Where does your character come from?", HOMES.map(function (h) { return choice(cap(h[0]), function () { st.home = h[1]; st.page = "opening"; st.openingStep = 0; return view(st); }); }).concat([
+    return screen(T, st.name + ", " + personWord(st) + ", " + st.age + " years old. Where does your character come from?", HOMES.map(function (h) { return choice(cap(h[0]), function () { st.home = h[1]; st.page = "opening"; st.openingStep = 0; return view(st); }); }).concat([
       choice("Start over with a different name", function () { st.page = "name"; return view(st); })]));
   }
   if (st.page === "opening") {
@@ -137,12 +151,14 @@ function board(st, lead) {
       cs.push(choice(a.name + ", with " + a.teacher + (s.learned.length ? ", " + s.learned.length + " of " + a.lessons.length + " learned" : ""), function () { return startArea(st, a.id, false); }));
     });
     if (!st.future) cs = cs.concat(outings(st, "board"));
-    AREAS.filter(function (a) { return areaState(st, a.id).done; }).forEach(function (a) {
-      cs.push(choice("Practice " + a.name + " again", function () { return startArea(st, a.id, true); }));
-    });
   }
+  // Life, your character and the journal come before the practice list, so the number keys reach them.
   if (st.future) cs.push(choice("Back to my life", function () { return life(st, ""); }));
+  if (!st.future) cs.push(choice("Change my character's name, gender or age", function () { st.editing = true; st.page = "edit"; return view(st); }));
   cs.push(choice("Hear my journal", function () { var s = board(st, ""); s.text = journal(st) + "\n\n" + s.text; return s; }));
+  if (way.done) AREAS.filter(function (a) { return areaState(st, a.id).done; }).forEach(function (a) {
+    cs.push(choice("Practice " + a.name + " again", function () { return startArea(st, a.id, true); }));
+  });
   return screen(APP_NAME + ": the Double S Ranch", text, cs);
 }
 // Rodeo and the summer gathering, from the Double S or, after graduation, from your own life.
@@ -226,7 +242,7 @@ function graduation(st) {
   st.page = "graduation";
   if (!st.finished) st.finished = today();
   var text = "It's a crisp autumn evening, and the whole Double S has gathered in the barn. Lanterns are lit for the sighted neighbors, a fiddle is playing, and Little Sam is bouncing on his toes. " +
-    "Samuel clears his throat. \"" + st.name + " came to us not knowing how to cross the yard. Now there's nothing on this ranch " + st.name + " can't do.\" " +
+    "Samuel clears his throat. \"This " + personWord(st) + ", " + st.name + ", came to us not knowing how to cross the yard. Now there's nothing on this ranch " + st.name + " can't do.\" " +
     "Sally presses a certificate into your hands, with raised letters you can read by touch: Graduate of the Double S Ranch, Montana Territory. Everyone cheers, and baby Rose claps along. " +
     "You finished with " + st.points + " Know-How points, as a " + rankOf(st.points) + "." + giveBadge(st, "graduate") + (st.points >= RANKS[RANKS.length - 1][0] ? giveBadge(st, "master") : "") +
     " \"Now,\" Sally says, \"what will you do with your life?\"";
@@ -359,7 +375,7 @@ function ending(st) {
 var HELP_TEXT = [
   APP_NAME + ", version " + VERSION + ". A role-playing story of the Old West for blind and sighted players. Copyright 2026 Carol and Josh (jhdrummer3). Free software under the GNU Affero General Public License, version 3 or later. The whole story was written for this game.",
   "The story: it's 1884 in Montana Territory. Sally and Samuel, a married couple who are both totally blind, run the Double S cattle ranch in the Gallatin Valley with their children, Little Sam and baby Rose. They have opened their ranch to teens and adults who have recently lost their sight. You are one of their first students.",
-  "Make your character: type a name, choose an age from 16 to 26, and choose where you come from.",
+  "Make your character: type a name, choose a young man, a young woman or I'd rather not say, choose an age from 16 to 26, and choose where you come from. Before graduation, Change my character on the ranch page lets you change the name, gender or age.",
   "Training: there are eight areas: Finding Your Way, Cooking, Raising Children, Caring for Animals, Fixing Things, Planting, Running the Ranch and Keeping House. Finding Your Way comes first; after that, choose any order. Every activity has three choices. A wrong answer is explained, and the activity comes around again, so you always learn everything. Take a break any time; you pick up where you left off.",
   "Know-How points: 10 for an activity answered right the first time, 5 after a retry. Your rank grows from Greenhorn to Ranch Hand, Top Hand, Trail Boss and Master Rancher. Each area earns a badge.",
   "Graduation: when every area is learned, you graduate. Then choose to own a ranch, naming it and choosing where, or take up a trade of the 1880s: piano tuner, broom maker, chair caner and basket weaver, music teacher and fiddler, teacher at a school for the blind, chuck wagon cook, horse trainer, harness and saddle maker, general store keeper, or newspaper writer.",

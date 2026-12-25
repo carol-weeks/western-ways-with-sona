@@ -9,7 +9,7 @@ https://sona-groop.github.io/western-ways-with-sona/
 
 It's 1884 in Montana Territory, and the Northern Pacific Railroad has just arrived. Sally and Samuel, a married couple who are both totally blind, run the Double S cattle ranch in the Gallatin Valley ("Double S" stands for Sally and Samuel) with their children, Little Sam and baby Rose. They have opened their ranch to teens and adults who have recently lost their sight, to teach them the Western ways the way they learned them: with their hands, their ears and their good sense.
 
-You are one of their first students. Type your character's name, choose any age from 16 to 26, and choose where you come from.
+You are one of their first students. Make your character: type a name, choose a young man, a young woman or "I'd rather not say", choose any age from 16 to 26, and choose where you come from. Sally and Samuel call you a young man, a young woman or a young person to match. Before graduation, "Change my character" on the ranch page lets you change the name, gender or age.
 
 ## Training
 

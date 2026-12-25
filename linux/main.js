@@ -340,9 +340,10 @@ function selfTest(w) {
   w.openTab("story");
   check(w.pageId === "game" && w.shown.input, "a new character starts with the name box");
   let e = w.win.get_focus(); check(e instanceof Gtk.Entry, "the name box has focus"); e.set_text("Clara Mae"); e.activate();
+  check(/young man or a young woman/.test(w.shown.text) && w.keyFn("3"), "gender by number key"); check(w.st.gender === "", "I'd rather not say chosen");
   check(w.keyFn("5"), "age by number key"); check(w.st.age === 20, "age 20 chosen");
   check(w.keyFn("1"), "home by number key");
-  let guard = 0, screens = 0, wrongs = 0, resumed = false;
+  let guard = 0, screens = 0, wrongs = 0, resumed = false, edited = false;
   while (!w.shown.done && guard++ < 2000) {
     screens++;
     const st = w.st, sc = w.shown;
@@ -364,6 +365,16 @@ function selfTest(w) {
       check(w.keyFn(String(pickIdx + 1)), "number key answers");
       continue;
     }
+    if (st.page === "board" && !edited && NS.learnedCount(st) > 10) {
+      // Change the character's gender and age from the ranch page.
+      edited = true;
+      const ei = sc.choices.findIndex(x => /^Change my character/.test(x.label));
+      check(ei >= 0 && ei < 10 && w.keyFn(ei === 9 ? "0" : String(ei + 1)), "change my character by number key");
+      check(w.keyFn("2") && w.keyFn("2"), "change the gender to a young woman"); check(w.st.gender === "woman", "gender changed");
+      check(w.keyFn("3") && w.keyFn("7"), "change the age to 22"); check(w.st.age === 22, "age changed");
+      check(w.keyFn("4"), "done");
+      continue;
+    }
     if (st.page === "board" && !resumed && NS.learnedCount(st) > 20) {
       // Save and leave, then continue from the Story tab.
       resumed = true;
@@ -383,7 +394,7 @@ function selfTest(w) {
   check(w.st.rodeoVisits >= 1 && w.st.gatherings >= 1 && w.st.badges.indexOf("parentsmany") >= 0, "rodeo, gathering and the Full House badge");
   check(JSON.parse(readText(PROFILES)).users.Sam.game.finished, "the finished story is saved to disk");
   w.journalPage(); w.accountPage(); w.settingsPage(); w.helpPage(() => {}); w.signInPage(); w.newProfilePage();
-  print("SELFTEST OK the whole story with number keys and the name box, married to " + w.st.spouseName + " with " + w.st.children.join(", ") + ", rodeo and gathering, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
+  print("SELFTEST OK the whole story with number keys, the name box, gender and age changed on the way, married to " + w.st.spouseName + " with " + w.st.children.join(", ") + ", rodeo and gathering, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
   w.quit();
 }
 const app = new Gtk.Application({ application_id: APP_ID, flags: Gio.ApplicationFlags.FLAGS_NONE });

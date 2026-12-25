@@ -24,6 +24,8 @@ app.whenReady().then(async () => {
       go("New profile"); const ins = document.querySelectorAll("#main input"); ins[0].value = "Sam"; ins[1].value = ins[2].value = "pw1"; go("Make my profile"); await tick(300);
       ok(document.activeElement && document.activeElement.id === "answer", "the name box has focus");
       const nm = document.getElementById("answer"); nm.value = "Josiah"; nm.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      ok(/young man or a young woman/.test(shown.text), "the gender question comes after the name");
+      key("2"); ok(st.gender === "woman", "gender chosen: " + st.gender);
       key("0"); ok(st.age === 25, "age by key 0 is 25: " + st.age);
       key("2"); ok(st.home === "Chicago", "home chosen");
       let screens = 0, wrongs = 0, guard = 0, resumed = false;
@@ -83,11 +85,12 @@ app.whenReady().then(async () => {
         ok(g.finished && g.future && g.badges.indexOf("graduate") >= 0, "the finished story is saved: " + g.future);
         ok(g.married && g.spouseName === "Martha Quinn" && g.children.length === 2, "married to Martha with two children: " + g.spouseName + ", " + g.children.join(" and "));
         ok(g.rodeoVisits >= 1 && g.gatherings >= 1, "went to the rodeo and the gathering");
+        ok(g.gender === "woman" && /a young woman/.test(journal(g)), "gender saved and in the journal");
         ok(shown.text.indexOf("Martha Quinn") >= 0, "the ending tells of the family");
         go("Journal"); ok(/Rank: /.test(document.querySelector(".reading").textContent), "journal page");
         go("About"); ok(document.querySelector(".reading").textContent.indexOf("Double S") > 0, "help page");
         key("Escape"); ok(document.title.startsWith("Western Ways"), "Escape goes back");
-        return "OK: profile, password, name box, age 16 to 26 by keys, three choices in every activity with retries, save, close and continue, graduation as " + g.future + ", " + rankOf(g.points) + ", married to " + g.spouseName + " with " + g.children.join(" and ") + ", rodeo and gathering, journal and help; " + said.length + " messages spoken after the reload";
+        return "OK: profile, password, name box, gender, age 16 to 26 by keys, three choices in every activity with retries, save, close and continue, graduation as " + g.future + ", " + rankOf(g.points) + ", married to " + g.spouseName + " with " + g.children.join(" and ") + ", rodeo and gathering, journal and help; " + said.length + " messages spoken after the reload";
       })()`);
     }
   } catch (e) { out = "FAILED: " + e.message; }
