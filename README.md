@@ -1,0 +1,76 @@
+# Western Ways With Sona
+
+A role-playing story of the Old West for blind and sighted players. The whole story was written for this game.
+
+It runs on Linux (GTK 3 with GJS), Android, Windows, and in any web browser, including iPhone:
+https://sona-groop.github.io/western-ways-with-sona/
+
+## The story
+
+It's 1884 in Montana Territory, and the Northern Pacific Railroad has just arrived. Sally and Samuel, a married couple who are both totally blind, run the Double S cattle ranch in the Gallatin Valley ("Double S" stands for Sally and Samuel) with their children, Little Sam and baby Rose. They have opened their ranch to teens and adults who have recently lost their sight, to teach them the Western ways the way they learned them: with their hands, their ears and their good sense.
+
+You are one of their first students. Type your character's name, choose any age from 16 to 26, and choose where you come from.
+
+## Training
+
+There are eight training areas, with 64 activities in all:
+
+- Finding Your Way, with Samuel: guide ropes, walking sticks, sound landmarks, counting steps.
+- Cooking, with Sally: the cookstove, measuring by feel, frying, pouring, sourdough.
+- Raising Children, with Sally and Samuel: bells on little boots, fevers, diapers, teaching letters by touch, bedtime.
+- Caring for Animals, with Samuel: horses, hooves, milking, counting cattle, hens, winter water, the ranch dog.
+- Fixing Things, with Samuel: hammering safely, tools by touch, fence posts, barbed wire, wagon wheels, leather.
+- Planting, with Sally: string lines, seeds by touch, notched row stakes, watering, the root cellar.
+- Running the Ranch, with Sally and Samuel: coins and bills by touch, raised-dot ledgers, cattle prices, the railroad, brands, the Hard Winter of 1886 and 1887.
+- Keeping House, with Sally: needles, wash day, lamps for guests, the well, sorting by touch, banking the fire.
+
+Finding Your Way comes first; after that, choose any order. Every activity is multiple choice with three choices. A wrong answer is kindly explained, and the activity comes around again, so you always learn everything. You can take a break any time and pick up where you left off, and practice any area again after you've learned it.
+
+Know-How points: 10 for an activity answered right the first time, 5 after a retry. Your rank grows from Greenhorn to Ranch Hand, Top Hand, Trail Boss and Master Rancher. Each area earns a badge, and there are five more badges, like Sharp as a Tack for a perfect area.
+
+## Graduation and your future
+
+When every area is learned, you graduate at a barn dance. Then choose your future:
+
+- Own a ranch of your own: choose where (the Gallatin Valley, the Powder River country of Wyoming, or the Colorado foothills) and type its name.
+- Or take up a trade of the 1880s: piano tuner, broom maker, chair caner and basket weaver, music teacher and fiddler, teacher at a school for the blind, chuck wagon cook, horse trainer, harness and saddle maker, general store keeper, or newspaper writer.
+
+## Saving
+
+Sign in with a profile, which can have a password. Your story saves itself after every choice, and "Save and leave" takes you back to the Story tab, where "Continue" brings you right back. Each profile has its own character. The Journal tab shows your character, rank, points, each area's progress and your badges. Guests can play, but nothing is saved. Everything stays on your own device.
+
+## Keys
+
+- Number keys choose: 1 to 9, and 0 for the tenth choice. R or F5 hears it again.
+- F1 help. F2 voice on or off. F3 sound effects on or off. Escape goes back.
+- Control+1 to 5 open the tabs: Story, Journal, Sign In, Settings, About.
+
+Every control has a name for screen readers (Orca and Linda on Linux, TalkBack on Android, NVDA and Narrator on Windows).
+
+## Sounds
+
+Every sound is made by the app itself at 48,000 Hz in stereo; on Linux they are saved as 24-bit WAV files: a fiddle tune of our own, a steam train whistle, a horse, cattle, prairie wind, the cookstove fire, a hammer, meadowlarks, children laughing, a ranch bell, cheers and chimes.
+
+## A note on history
+
+The white cane came later, in the 1930s, so the folks at the Double S use walking sticks. In the 1880s, blind Americans read raised letters and raised-dot writing by touch, and schools for the blind taught trades like piano tuning, broom making and chair caning.
+
+## Build and install
+
+- Linux with Nix: `nix-build`, then run `result/bin/western-ways-with-sona`. Or `bash scripts/build-linux.sh`.
+- Android: `cd mobile/android && nix-shell sdk.nix --run ./build.sh`. Keep `release.keystore` and its password file safe; they are not in git.
+- Windows: `cd windows && ./build.sh` makes the installer and a zip.
+- Web: open `www/index.html`, or the GitHub Pages address above.
+
+## Tests
+
+- `node tests/test_ranch.js`: checks all 64 activities (three different answers each), then a robot plays the whole story 60 times, choosing every future, and checks every screen, the points, the badges, and saving and loading at every kind of page. Nix runs it during the build.
+- `electron tests/web_smoke.js`: plays the whole story in the web app with the keyboard on a hidden display, including closing and continuing.
+- `WESTERN_WAYS_SELFTEST=1 WESTERN_WAYS_SILENT=1 western-ways-with-sona`: the Linux app plays the whole story with the number keys on a hidden display.
+
+## License
+
+Western Ways With Sona
+Copyright (C) 2026 Carol and Josh (jhdrummer3)
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See `LICENSE`.
