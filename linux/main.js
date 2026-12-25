@@ -17,7 +17,7 @@ const SILENT = !!GLib.getenv("WESTERN_WAYS_SILENT");   // tests: no speech, no s
 function readText(path) { const [, bytes] = GLib.file_get_contents(path); return new TextDecoder().decode(bytes); }
 const FILES = ["sounds.js", "story.js", "ranch.js"];
 const NS = (0, eval)(FILES.map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
-  "\n;({ VERSION, APP_NAME, SK, HELP_TEXT, AREAS, TOTAL_LESSONS, makeRng, newState, fixState, view, journal, rankOf, learnedCount })");
+  "\n;({ VERSION, APP_NAME, SK, HELP_TEXT, AREAS, EVENTS, TOTAL_LESSONS, makeRng, newState, fixState, view, journal, rankOf, learnedCount, fill })");
 const NAME = NS.APP_NAME;
 
 // ---- Settings and profiles ---------------------------------------------------------------
@@ -347,10 +347,17 @@ function selfTest(w) {
     screens++;
     const st = w.st, sc = w.shown;
     check(w.pageId === "game", "a story page is open");
-    if (sc.input) { e = w.win.get_focus(); check(e instanceof Gtk.Entry, "the box has focus"); e.set_text("Rocking R"); e.activate(); continue; }
+    if (sc.input) { e = w.win.get_focus(); check(e instanceof Gtk.Entry, "the box has focus"); e.set_text(st.page === "kidname" ? ["Abigail", "Tom", "Ezra"][st.children.length] : "Rocking R"); e.activate(); continue; }
+    if (st.page === "courtkind") { check(w.keyFn("1"), "court a man"); continue; }
+    if (st.page === "courtpick") { check(w.keyFn("2"), "court Jonah"); continue; }
+    if (st.page === "kidscount") { check(w.keyFn("3"), "three children"); continue; }
+    if (st.page === "life") {
+      const want = sc.choices.findIndex(x => /^Go courting|^Start a family|^Name your next child|^Keep raising|^Go to the Fourth of July rodeo|^Accept Annie and Joseph/.test(x.label));
+      check(w.keyFn(String((want >= 0 ? want : sc.choices.findIndex(x => x.label === "Finish the story")) + 1)), "life page key"); continue;
+    }
     if (st.page === "lesson") {
-      const a = NS.AREAS.find(x => x.id === st.area), L = a.lessons[st.queue[0]];
-      const right = sc.choices.findIndex(x => x.label === L[1]);
+      const a = NS.AREAS.concat(NS.EVENTS).find(x => x.id === st.area), L = a.lessons[st.queue[0]];
+      const right = sc.choices.findIndex(x => x.label === NS.fill(L[1], st));
       check(right >= 0 && right < 3 && sc.choices.length === 5, "three choices in every activity");
       const pickIdx = guard % 7 === 0 ? (right + 1) % 3 : right;
       if (pickIdx !== right) wrongs++;
@@ -367,14 +374,16 @@ function selfTest(w) {
       continue;
     }
     if (st.page === "future") { check(w.keyFn("1"), "own a ranch"); continue; }
-    const learn = sc.choices.findIndex(x => !/^Practice |^Hear my journal/.test(x.label));
+    const learn = sc.choices.findIndex(x => !/^Practice |^Hear my journal|rodeo|gathering|^Back to my life/.test(x.label));
     check(w.keyFn(String((learn >= 0 ? learn : 0) + 1)), "number key on " + sc.title);
   }
   check(w.shown.done, "the story reached the end");
   check(NS.learnedCount(w.st) === NS.TOTAL_LESSONS && w.st.future === "ranch" && w.st.ranchName === "Rocking R", "everything learned, and a ranch of your own");
+  check(w.st.married && w.st.spouseName === "Jonah Reyes" && w.st.children.length === 3, "married to Jonah with three children");
+  check(w.st.rodeoVisits >= 1 && w.st.gatherings >= 1 && w.st.badges.indexOf("parentsmany") >= 0, "rodeo, gathering and the Full House badge");
   check(JSON.parse(readText(PROFILES)).users.Sam.game.finished, "the finished story is saved to disk");
   w.journalPage(); w.accountPage(); w.settingsPage(); w.helpPage(() => {}); w.signInPage(); w.newProfilePage();
-  print("SELFTEST OK the whole story with number keys and the name box, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
+  print("SELFTEST OK the whole story with number keys and the name box, married to " + w.st.spouseName + " with " + w.st.children.join(", ") + ", rodeo and gathering, " + screens + " screens, " + wrongs + " wrong answers retried, save and continue, " + w.st.points + " points, " + NS.rankOf(w.st.points));
   w.quit();
 }
 const app = new Gtk.Application({ application_id: APP_ID, flags: Gio.ApplicationFlags.FLAGS_NONE });

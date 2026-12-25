@@ -57,7 +57,7 @@ var SOUND_GUIDE = {
   wrong: "a gentle low note when the answer needs another try", badge: "a pop and chimes for a new badge", fiddle: "a lively fiddle tune",
   train: "a steam train whistle", horse: "a horse nickering", cattle: "cattle lowing", wind: "wind across the prairie grass",
   fire: "a cookstove fire crackling", hammer: "a hammer in the workshop", birds: "meadowlarks singing", laugh: "children laughing",
-  page: "a page turning", cheer: "friends cheering"
+  page: "a page turning", drum: "a big drum, deep and steady like a heartbeat", cheer: "friends cheering"
 };
 function fiddleNote(b, t, m, d, v, p) { tone(b, t, d, mtof(m), mtof(m), "saw", v || 0.13, p || 0, "", 0.012); tone(b, t, d, mtof(m + 12), mtof(m + 12), "tri", (v || 0.13) * 0.35, p || 0, "", 0.012); }
 var SOUNDS = {
@@ -80,9 +80,10 @@ var SOUNDS = {
   birds: function (b) { var t = 0; [[84, 88], [91, 86], [88, 93], [86, 84]].forEach(function (p, i) { tone(b, t, 0.18, mtof(p[0]), mtof(p[1]), "sine", 0.16, i % 2 ? 0.5 : -0.4, "pluck", 0.03); t += 0.24; }); tone(b, t + 0.1, 0.4, mtof(96), mtof(91), "sine", 0.14, 0.2, "pluck", 0.05); },
   laugh: function (b) { for (var i = 0; i < 6; i++) tone(b, i * 0.13, 0.1, 700 - i * 30, 620 - i * 30, "tri", 0.16, i % 2 ? 0.3 : -0.3, "pluck", 0.04); },
   page: function (b) { noise(b, 0, 0.25, 0.12, -0.6, false, 10); noise(b, 0.1, 0.2, 0.08, 0.6, true, 18); },
+  drum: function (b) { for (var i = 0; i < 8; i++) { var t = i * 0.42, v = i % 2 ? 0.45 : 0.6; tone(b, t, 0.35, 95, 62, "sine", v, 0, "pluck"); noise(b, t, 0.06, 0.12, 0, false, 40); } },
   cheer: function (b) { for (var i = 0; i < 90; i++) { var t = (i * 0.019) % 1.5; noise(b, t, 0.09, 0.07, ((i * 53) % 20) / 10 - 1, true, 25); } for (var k = 0; k < 6; k++) tone(b, 0.1 + k * 0.17, 0.3, 500 + k * 60, 800 + k * 40, "sine", 0.05, k % 2 ? 0.6 : -0.6, "pluck"); }
 };
-var SOUND_LEN = { fiddle: 4.0, train: 2.3, horse: 1.4, cattle: 2.0, wind: 2.4, fire: 1.9, hammer: 1.2, birds: 1.6, laugh: 0.9, page: 0.4, cheer: 1.7, hello: 1.7, right: 0.7, wrong: 0.7, badge: 0.5 };
+var SOUND_LEN = { drum: 3.5, fiddle: 4.0, train: 2.3, horse: 1.4, cattle: 2.0, wind: 2.4, fire: 1.9, hammer: 1.2, birds: 1.6, laugh: 0.9, page: 0.4, cheer: 1.7, hello: 1.7, right: 0.7, wrong: 0.7, badge: 0.5 };
 var SOUND_NAMES = Object.keys(SOUNDS);
 function finish(b) { for (var c = 0; c < 2; c++) { var ch = c ? b.r : b.l; for (var i = 0; i < ch.length; i++) ch[i] = Math.tanh(ch[i] * 1.1) * 0.92; } return b; }
 function makeSound(name) { var b = sbuf(SOUND_LEN[name] || 0.6); if (SOUNDS[name]) SOUNDS[name](b); return finish(b); }

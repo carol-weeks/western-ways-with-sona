@@ -9,12 +9,13 @@ const www = path.join(__dirname, "..", "www");
 const c = { console, Math, Date, JSON, String, Number, Array, Object, RegExp, parseInt, Error };
 vm.createContext(c);
 for (const f of ["story.js", "ranch.js"]) vm.runInContext(fs.readFileSync(path.join(www, f), "utf8"), c, { filename: f });
-const G = vm.runInContext("({ AREAS, JOBS, RANCH_PLACES, RANKS, OPENING, HOMES, newState, fixState, view, journal, rankOf, TOTAL_LESSONS, MAX_POINTS, HELP_TEXT, makeRng })", c);
+const G = vm.runInContext("({ AREAS, EVENTS, SUITORS, JOBS, RANCH_PLACES, RANKS, OPENING, HOMES, newState, fixState, view, journal, rankOf, TOTAL_LESSONS, MAX_POINTS, HELP_TEXT, makeRng })", c);
 let fails = 0, screens = 0;
 function ok(v, m) { if (!v) { fails++; if (fails < 30) console.log("FAIL:", m); } }
 
 // ---- the story itself
 ok(G.AREAS.length === 8 && G.AREAS[0].id === "way", "eight training areas, Finding Your Way first");
+ok(new Set(G.AREAS.concat(G.EVENTS).map(x => x.id)).size === G.AREAS.length + G.EVENTS.length, "every area and event has its own name");
 const seenQ = new Set();
 for (const a of G.AREAS) {
   ok(a.lessons.length >= 8 && a.intro && a.outro && a.badge && a.teacher, a.name + " is complete");
@@ -25,6 +26,9 @@ for (const a of G.AREAS) {
   }
 }
 ok(G.TOTAL_LESSONS === 64 && G.MAX_POINTS === 640, "64 activities, 640 points");
+for (const e of G.EVENTS) for (const L of e.lessons) { ok(L.length === 5 && new Set([L[1], L[2], L[3]]).size === 3, "event activity has three different answers: " + L[0]); ok(!seenQ.has(L[0]), "event activity only once: " + L[0]); seenQ.add(L[0]); }
+ok(G.EVENTS.filter(e => e.rodeo).length === 3 && G.EVENTS.some(e => e.id === "powwow") && G.EVENTS.some(e => e.id === "court") && G.EVENTS.some(e => e.id === "family"), "courting, children, three rodeo events and the gathering");
+ok(G.SUITORS.man.length === 3 && G.SUITORS.woman.length === 3, "three people to court of each kind");
 ok(G.JOBS.length >= 8 && G.RANCH_PLACES.length === 3 && G.HOMES.length === 3, "jobs, places and homes");
 ok(G.HELP_TEXT.length > 1000, "help text");
 
@@ -32,18 +36,30 @@ ok(G.HELP_TEXT.length > 1000, "help text");
 function check(s) {
   screens++;
   ok(s.title && s.text && s.text.length > 10, "screen has words");
-  ok(!/undefined|NaN|\[object|null|\{name\}|\{age\}/.test(s.title + s.text + s.choices.map(x => x.label).join("|")), "no broken words: " + s.text.slice(0, 150));
+  ok(!/undefined|NaN|\[object|null|\{name\}|\{age\}|\{spouse\}|\{child\}/.test(s.title + s.text + s.choices.map(x => x.label).join("|")), "no broken words: " + s.text.slice(0, 150));
   ok(s.choices.length || s.input, "something to do: " + s.text.slice(0, 100));
   return s;
 }
 // Pick a choice the way a player might. Activities: right with chance "skill".
 function step(st, s, rng, skill, futureIdx) {
-  if (s.input) return s.input.go(st.page === "name" ? ["Clara", "Eli", "Josiah Brown", "Mae"][Math.floor(rng() * 4)] : "Rocking R");
+  if (s.input) return s.input.go(st.page === "name" ? ["Clara", "Eli", "Josiah Brown", "Mae"][Math.floor(rng() * 4)] : st.page === "kidname" ? ["Abigail", "Tom", "Ezra"][st.children.length] : "Rocking R");
+  if (st.page === "courtkind") return s.choices[futureIdx % 2].go();
+  if (st.page === "courtpick") return s.choices[futureIdx % 3].go();
+  if (st.page === "kidscount") return s.choices[futureIdx % 3].go();
+  if (st.page === "rodeo") return s.choices[(futureIdx + st.rodeoVisits) % 3].go();
+  if (st.page === "life") {
+    // Court, then start a family, then one rodeo and one gathering, then finish.
+    const want = s.choices.findIndex(x => /^Go courting|^Start a family|^Name your next child|^Keep raising your family|^Go to the Fourth of July rodeo|^Accept Annie and Joseph/.test(x.label));
+    if (want >= 0) return s.choices[want].go();
+    if (rng() < 0.05) return s.choices[s.choices.length - 1].go();
+    return s.choices.find(x => x.label === "Finish the story").go();
+  }
   if (st.page === "age") return s.choices[Math.floor(rng() * 11)].go();
   if (st.page === "home") return s.choices[Math.floor(rng() * 3)].go();
   if (st.page === "lesson") {
-    const a = G.AREAS.find(x => x.id === st.area), L = a.lessons[st.queue[0]];
-    const rightIdx = s.choices.findIndex(x => x.label === L[1]);
+    const a = G.AREAS.concat(G.EVENTS).find(x => x.id === st.area), L = a.lessons[st.queue[0]];
+    const fillIt = t => t.replace(/\{spouse\}/g, st.spouseName.split(" ")[0]).replace(/\{child\}/g, st.children[0] || "your child");
+    const rightIdx = s.choices.findIndex(x => x.label === fillIt(L[1]));
     ok(rightIdx >= 0 && rightIdx < 3, "the right answer is one of the three choices");
     ok(s.choices.length === 5, "three answers plus hear again and take a break");
     if (rng() < 0.03) return s.choices[4].go(); // take a break
@@ -54,13 +70,17 @@ function step(st, s, rng, skill, futureIdx) {
   if (st.page === "future") return s.choices[futureIdx % s.choices.length].go();
   if (st.page === "ranchplace") return s.choices[Math.floor(rng() * 3)].go();
   if (st.page === "board") {
-    const learn = s.choices.findIndex(x => !/^Practice |^Hear my journal/.test(x.label));
+    // Sometimes go to the rodeo or the gathering during training.
+    const outing = s.choices.findIndex(x => /^Go to the Fourth of July rodeo|^Accept Annie and Joseph/.test(x.label));
+    if (outing >= 0 && rng() < 0.1) return s.choices[outing].go();
+    const learn = s.choices.findIndex(x => !/^Practice |^Hear my journal|rodeo|gathering|^Back to my life/.test(x.label));
     if (rng() < 0.03) return s.choices[s.choices.length - 1].go(); // journal
-    return s.choices[learn >= 0 ? (rng() < 0.5 ? learn : s.choices.findIndex(x => !/^Practice |^Hear my journal/.test(x.label))) : 0].go();
+    if (learn < 0) { const back = s.choices.findIndex(x => x.label === "Back to my life"); if (back >= 0) return s.choices[back].go(); }
+    return s.choices[learn >= 0 ? learn : 0].go();
   }
   return s.choices[0].go();
 }
-let endings = new Set(), perfectRuns = 0;
+let endings = new Set(), perfectRuns = 0, spouses = new Set(), kidCounts = new Set();
 for (let run = 0; run < 60; run++) {
   const rng = G.makeRng(run + 1), skill = run % 3 === 0 ? 1 : 0.4 + rng() * 0.5;
   let st = G.newState(run * 31 + 7), s = check(G.view(st)), n = 0;
@@ -83,12 +103,21 @@ for (let run = 0; run < 60; run++) {
   if (skill === 1) { ok(st.points === 640 && G.rankOf(st.points) === "Master Rancher" && st.badges.indexOf("perfect") >= 0, "a player who knows it all is a Master Rancher"); perfectRuns++; }
   endings.add(st.future);
   if (st.future === "ranch") ok(st.ranchName === "Rocking R" && st.ranchPlace, "ranch has a name and a place");
+  ok(st.married && st.spouseName && st.badges.indexOf("court") >= 0, "married: " + st.spouseName);
+  ok(st.children.length === st.kidsWanted && st.children.length >= 1 && st.children.length <= 3 && st.badges.indexOf("family") >= 0, "children named and raised: " + st.children.join(", "));
+  ok(st.age >= 19, "married characters are 19 or older: " + st.age);
+  ok(st.rodeoVisits >= 1 && st.rodeoBest && st.gatherings >= 1 && st.badges.indexOf("powwow") >= 0, "went to the rodeo and the gathering");
+  ok(s.text.indexOf(st.spouseName) >= 0 && st.children.every(k => s.text.indexOf(k) >= 0), "the ending tells of the family");
+  spouses.add(st.spouseName); kidCounts.add(st.children.length);
   ok(!/undefined/.test(G.journal(st)), "journal reads well");
-  // After the end, the ranch is still open for practice.
+  // After the end, life goes on, and the Double S is still open for practice.
   const back = s.choices[0].go();
-  ok(st.page === "board" && back.choices.some(x => /^Practice /.test(x.label)), "practice is open after graduation");
+  ok(st.page === "life", "back to your life after the end");
+  const visit = back.choices.find(x => x.label === "Visit the Double S to practice").go();
+  ok(st.page === "board" && visit.choices.some(x => /^Practice /.test(x.label)), "practice is open after graduation");
 }
 ok(endings.size >= 8 && endings.has("ranch"), "many different futures were chosen: " + endings.size);
+ok(spouses.size === 6 && kidCounts.size === 3, "all six people courted and one to three children: " + spouses.size + ", " + kidCounts.size);
 ok(G.fixState(null) === null && G.fixState({ page: "lesson", area: "nope", seed: 3 }).page === "board", "broken saves are fixed");
-console.log(fails ? "FAILED " + fails : "OK: 64 activities checked; 60 full stories played (" + perfectRuns + " perfect), " + endings.size + " different futures, " + screens + " screens, saving and loading at every kind of page");
+console.log(fails ? "FAILED " + fails : "OK: 64 training activities and every event checked; 60 full stories played (" + perfectRuns + " perfect), " + endings.size + " different futures, " + spouses.size + " different spouses, 1 to 3 children, rodeos and gatherings, " + screens + " screens, saving and loading at every kind of page");
 process.exit(fails ? 1 : 0);

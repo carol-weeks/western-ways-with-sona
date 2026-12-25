@@ -32,8 +32,8 @@ app.whenReady().then(async () => {
         ok(document.querySelector(".reading").textContent === shown.text, "the screen shows the story");
         if (shown.input) { const b = document.getElementById("answer"); b.value = "Lazy J"; b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); continue; }
         if (st.page === "lesson") {
-          const a = AREAS.find(x => x.id === st.area), L = a.lessons[st.queue[0]];
-          const right = shown.choices.findIndex(x => x.label === L[1]);
+          const a = AREAS.concat(EVENTS).find(x => x.id === st.area), L = a.lessons[st.queue[0]];
+          const right = shown.choices.findIndex(x => x.label === fill(L[1], st));
           ok(right >= 0 && right < 3 && shown.choices.length === 5, "three choices in every activity");
           const p = guard % 5 === 0 ? (right + 2) % 3 : right; if (p !== right) wrongs++;
           key(String(p + 1)); continue;
@@ -65,19 +65,29 @@ app.whenReady().then(async () => {
         ok(learnedCount(st) > 30, "continued with everything learned so far");
         let guard = 0;
         while (!shown.done && guard++ < 2000) {
-          if (shown.input) { const b = document.getElementById("answer"); b.value = "Lazy J"; b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); continue; }
-          if (st.page === "lesson") { const a = AREAS.find(x => x.id === st.area), L = a.lessons[st.queue[0]]; key(String(shown.choices.findIndex(x => x.label === L[1]) + 1)); continue; }
+          if (shown.input) { const b = document.getElementById("answer"); b.value = st.page === "kidname" ? ["Abigail", "Ezra"][st.children.length] : "Lazy J"; b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); continue; }
+          if (st.page === "lesson") { const a = AREAS.concat(EVENTS).find(x => x.id === st.area), L = a.lessons[st.queue[0]]; key(String(shown.choices.findIndex(x => x.label === fill(L[1], st)) + 1)); continue; }
           if (st.page === "future") { key("6"); continue; }
+          if (st.page === "courtkind") { key("2"); continue; }
+          if (st.page === "courtpick") { key("3"); continue; }
+          if (st.page === "kidscount") { key("2"); continue; }
+          if (st.page === "life") {
+            const want = shown.choices.findIndex(x => /^Go courting|^Start a family|^Name your next child|^Keep raising|^Go to the Fourth of July rodeo|^Accept Annie and Joseph/.test(x.label));
+            key(String((want >= 0 ? want : shown.choices.findIndex(x => x.label === "Finish the story")) + 1)); continue;
+          }
           const learn = shown.choices.findIndex(x => !/^Practice |^Hear my journal/.test(x.label));
           key(String((learn >= 0 ? learn : 0) + 1));
         }
         ok(shown.done && learnedCount(st) === TOTAL_LESSONS, "graduated with every activity learned");
         const g = saved().users.Sam.game;
         ok(g.finished && g.future && g.badges.indexOf("graduate") >= 0, "the finished story is saved: " + g.future);
+        ok(g.married && g.spouseName === "Martha Quinn" && g.children.length === 2, "married to Martha with two children: " + g.spouseName + ", " + g.children.join(" and "));
+        ok(g.rodeoVisits >= 1 && g.gatherings >= 1, "went to the rodeo and the gathering");
+        ok(shown.text.indexOf("Martha Quinn") >= 0, "the ending tells of the family");
         go("Journal"); ok(/Rank: /.test(document.querySelector(".reading").textContent), "journal page");
         go("About"); ok(document.querySelector(".reading").textContent.indexOf("Double S") > 0, "help page");
         key("Escape"); ok(document.title.startsWith("Western Ways"), "Escape goes back");
-        return "OK: profile, password, name box, age 16 to 26 by keys, three choices in every activity with retries, save, close and continue, graduation as " + g.future + ", " + rankOf(g.points) + ", journal and help; " + said.length + " messages spoken after the reload";
+        return "OK: profile, password, name box, age 16 to 26 by keys, three choices in every activity with retries, save, close and continue, graduation as " + g.future + ", " + rankOf(g.points) + ", married to " + g.spouseName + " with " + g.children.join(" and ") + ", rodeo and gathering, journal and help; " + said.length + " messages spoken after the reload";
       })()`);
     }
   } catch (e) { out = "FAILED: " + e.message; }

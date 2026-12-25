@@ -35,6 +35,23 @@ When every area is learned, you graduate at a barn dance. Then choose your futur
 - Own a ranch of your own: choose where (the Gallatin Valley, the Powder River country of Wyoming, or the Colorado foothills) and type its name.
 - Or take up a trade of the 1880s: piano tuner, broom maker, chair caner and basket weaver, music teacher and fiddler, teacher at a school for the blind, chuck wagon cook, horse trainer, harness and saddle maker, general store keeper, or newspaper writer.
 
+## Your life: marriage and children
+
+After you choose your future, the Your Life page opens:
+
+- Go courting: choose whether to court a man or a woman, then one of three people, like Will Harper the blacksmith, Martha Quinn the basket weaver, who is blind too, or Jonah Reyes the vaquero. Win their heart with three-choice decisions: the church social, a picnic by the creek, supper with their family, an honest talk about your blindness, and the proposal under the cottonwood tree. The wedding is at the Double S, with Little Sam carrying the rings. Characters are always 19 or older for courting; if yours is younger, a few years pass first.
+- Start a family: choose one, two or three children, type each child's name, and raise them with what Sally and Samuel taught you, from a brass bell on their little boots to their first ride.
+- Finish the story whenever you like. The ending tells of your work, your family and your adventures. Afterward you can go back to your life, or visit the Double S to practice.
+
+## Rodeos and pow wows
+
+Once you have learned Finding Your Way, and again after you graduate:
+
+- Go to the Fourth of July rodeo in Bozeman, and enter bronc riding, team roping with a sighted partner calling where the calf is, or the horse race with a friend riding alongside calling the turns. Your three-choice answers decide how you place, from a fine try to first place and a $50 prize.
+- Accept the invitation of Annie and Joseph, Crow neighbors who trade horses with Samuel, to their family's summer gathering. Learn to be a respectful guest: greet your hosts, honor the drum, ask before touching regalia, accept food with thanks, and join a dance when everyone is invited. The game does not show any sacred ceremonies. It notes the history: in 1883 the government began banning many Native dances on reservations, and families kept their songs and dances alive, often gathering around the Fourth of July.
+
+New badges: Hitched, Proud Parent, Full House, Rodeo Rider, Rodeo Champion and Honored Guest.
+
 ## Saving
 
 Sign in with a profile, which can have a password. Your story saves itself after every choice, and "Save and leave" takes you back to the Story tab, where "Continue" brings you right back. Each profile has its own character. The Journal tab shows your character, rank, points, each area's progress and your badges. Guests can play, but nothing is saved. Everything stays on your own device.
@@ -49,7 +66,7 @@ Every control has a name for screen readers (Orca and Linda on Linux, TalkBack o
 
 ## Sounds
 
-Every sound is made by the app itself at 48,000 Hz in stereo; on Linux they are saved as 24-bit WAV files: a fiddle tune of our own, a steam train whistle, a horse, cattle, prairie wind, the cookstove fire, a hammer, meadowlarks, children laughing, a ranch bell, cheers and chimes.
+Every sound is made by the app itself at 48,000 Hz in stereo; on Linux they are saved as 24-bit WAV files: a fiddle tune of our own, a steam train whistle, a horse, cattle, prairie wind, the cookstove fire, a hammer, meadowlarks, children laughing, a big drum, a ranch bell, cheers and chimes.
 
 ## A note on history
 
@@ -64,7 +81,7 @@ The white cane came later, in the 1930s, so the folks at the Double S use walkin
 
 ## Tests
 
-- `node tests/test_ranch.js`: checks all 64 activities (three different answers each), then a robot plays the whole story 60 times, choosing every future, and checks every screen, the points, the badges, and saving and loading at every kind of page. Nix runs it during the build.
+- `node tests/test_ranch.js`: checks all 64 training activities and every courting, family, rodeo and gathering activity (three different answers each), then a robot plays the whole story 60 times, choosing every future, all six people to court, one to three children, rodeos and gatherings, and checks every screen, the points, the badges, and saving and loading at every kind of page. Nix runs it during the build.
 - `electron tests/web_smoke.js`: plays the whole story in the web app with the keyboard on a hidden display, including closing and continuing.
 - `WESTERN_WAYS_SELFTEST=1 WESTERN_WAYS_SILENT=1 western-ways-with-sona`: the Linux app plays the whole story with the number keys on a hidden display.
 
